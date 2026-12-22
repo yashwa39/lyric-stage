@@ -1,0 +1,24 @@
+{
+  "name": "lyric-stage-mac",
+  "version": "1.0.0",
+  "description": "Native macOS idle-triggered kinetic typography screen saver for Lyric Stage",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac dmg zip"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.lyricstage.screensaver",
+    "productName": "Lyric Stage",
+    "mac": {
+      "category": "public.app-category.music",
+      "target": ["dmg", "zip"],
+      "hardenedRuntime": true,
+      "darkModeSupport": true
+    }
+  }
+}
