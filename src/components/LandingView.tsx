@@ -147,7 +147,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
             className="flex items-center gap-2 hover:opacity-70 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
           >
             <Monitor className="w-4 h-4" />
-            <span>macOS Setup</span>
+            <span>Mac &amp; Windows</span>
           </button>
         </div>
       </header>
@@ -254,7 +254,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
             onClick={() => onOpenSettings('macos')}
             className="underline underline-offset-4 cursor-pointer hover:opacity-80 whitespace-nowrap shrink-0"
           >
-            Download macOS Screen Saver Kit
+            Download Mac &amp; Windows App Kit
           </button>
         </div>
       </div>

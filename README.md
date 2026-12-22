@@ -36,21 +36,29 @@ Full-screen kinetic typography lyric visualizer for Spotify with configurable id
 - `H` — Toggle shortcut guide
 - `Esc` — Exit stage
 
-## Running on macOS as a Native Screen Saver
+## Running as a Desktop Screen Saver (macOS `.dmg` & Windows `.exe`)
 
-### Option A: Electron Menu-Bar Daemon (Recommended)
-Monitors true macOS system-wide idle time across all apps, launches frameless full-screen lyrics on one or all displays when idle hits your configured duration, and exits immediately on mouse movement or keystrokes.
+### Automated Downloads via GitHub Releases
+Pushing to `main` (or running the **Build Desktop Installers** workflow in the GitHub **Actions** tab) automatically compiles and publishes:
+- **macOS:** `Lyric Stage-*-arm64.dmg` (Apple Silicon), `Lyric Stage-*.dmg` (Intel), and `.zip`
+- **Windows:** `Lyric Stage Setup *.exe` (installer) and `Lyric Stage *.exe` (portable)
+
+*(Configured in `.github/workflows/build-desktop.yml`.)*
+
+### Option A: Electron System-Tray / Menu-Bar App (macOS & Windows)
+Monitors true OS-level idle time across all apps (`powerMonitor.getSystemIdleTime()`), auto-resolves the canonical Spotify OAuth origin, launches frameless full-screen lyrics on one or all displays when idle hits your configured duration, and exits immediately on mouse movement or keystrokes.
 
 ```bash
 cd macos/electron
 npm install
-npm start       # test menu-bar idle daemon
-npm run dist    # builds Lyric Stage.dmg
+npm start          # test locally (macOS menu bar ♪ or Windows system tray icon)
+npm run dist:mac   # build macOS .dmg and .zip (run on macOS)
+npm run dist:win   # build Windows Setup .exe and portable .exe (run on Windows)
 ```
 
-To launch automatically at login, copy `macos/electron/com.lyricstage.screensaver.plist` to `~/Library/LaunchAgents/`.
+On macOS, right-click the app on first launch → **Open** (since it's unsigned). On Windows, click **More info → Run anyway** if SmartScreen prompts. Toggle **Start at Login** right from the tray/menu-bar icon.
 
-### Option B: Native Swift `.saver` Bundle
+### Option B: Native macOS Swift `.saver` Bundle
 Integrates directly with **System Settings > Screen Saver** and includes a native Options sheet (`LyricStageConfigureSheet.swift`).
 
 1. Open Xcode and create a macOS **Screen Saver** target named `LyricStage`.

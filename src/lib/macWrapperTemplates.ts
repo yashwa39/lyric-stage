@@ -46,8 +46,13 @@ contextBridge.exposeInMainWorld('lyricStageMac', {
 const fs = require('node:fs');
 const path = require('node:path');
 
+const IS_MAC = process.platform === 'darwin';
 const CONFIG_PATH = path.join(app.getPath('userData'), 'config.json');
 const DEFAULT_CONFIG = ${configJson};
+const FALLBACK_TRAY_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAoElEQVR4nO3XQQ6AIAwEQA7+ww979hF+UhKPKNDdRVsTSDjSHSFYTakYa1rON2eZdxsT8DlAKXZs+zUlEBPYm8MB1gAG0gUwT4asaQLYbUXWVgFKOFKjC2DDrXUeAaPCLfUoAHr9KAAabkH8A8BuP3sM8QDuRxAG4H4NXV9EIxFyL3BrRipCbscKAlkT/5OsFYBeRxlQAyk1/H9MJsAbkAHwh2P8yVGx3AAAAABJRU5ErkJggg==';
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit();
 
 let config = { ...DEFAULT_CONFIG };
 let tray = null;
@@ -75,6 +80,16 @@ function saveConfig(next) {
   buildTrayMenu();
 }
 
+function loadTrayIcon() {
+  if (IS_MAC) return nativeImage.createEmpty();
+  const diskIcon = path.join(__dirname, 'tray.png');
+  if (fs.existsSync(diskIcon)) {
+    const img = nativeImage.createFromPath(diskIcon);
+    if (!img.isEmpty()) return img;
+  }
+  return nativeImage.createFromDataURL(FALLBACK_TRAY_DATA_URL);
+}
+
 // Auto-resolve canonical APP_URL origin (prevents vanity-domain cookie mismatch)
 async function resolveCanonicalOrigin() {
   try {
@@ -99,7 +114,7 @@ async function resolveCanonicalOrigin() {
 
 function renderStatusHtml(title, detail) {
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return \`data:text/html;charset=utf-8,\${encodeURIComponent(\`<!doctype html><html><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1F0004;color:#AA8C96;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:32px;text-align:center;"><main style="max-width:420px;"><h1 style="font-size:24px;margin:0 0 12px;">\${esc(title)}</h1><p style="font-size:14px;line-height:1.5;opacity:.9;margin:0;">\${esc(detail)}</p></main></body></html>\`)}\`;
+  return \`data:text/html;charset=utf-8,\${encodeURIComponent(\`<!doctype html><html><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1F0004;color:#AA8C96;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:32px;text-align:center;"><main style="max-width:420px;"><h1 style="font-size:24px;margin:0 0 12px;">\${esc(title)}</h1><p style="font-size:14px;line-height:1.5;opacity:.9;margin:0;">\${esc(detail)}</p></main></body></html>\`)}\`;
 }
 
 async function openSpotifyLogin() {
@@ -112,6 +127,7 @@ async function openSpotifyLogin() {
     height: 740,
     title: 'Connect Spotify — Lyric Stage',
     backgroundColor: '#1F0004',
+    autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -150,7 +166,7 @@ function dismissScreenSaver() {
     if (!win.isDestroyed()) win.close();
   }
   stageWindows = [];
-  app.dock?.hide();
+  if (IS_MAC) app.dock?.hide();
 }
 
 function showScreenSaver() {
@@ -170,6 +186,7 @@ function showScreenSaver() {
       fullscreen: true,
       alwaysOnTop: true,
       skipTaskbar: true,
+      autoHideMenuBar: true,
       backgroundColor: '#1F0004',
       show: false,
       webPreferences: {
@@ -180,7 +197,7 @@ function showScreenSaver() {
     });
 
     win.setAlwaysOnTop(true, 'screen-saver');
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    if (IS_MAC) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     win.once('ready-to-show', () => win.show());
     win.loadURL(\`\${config.stageUrl}?saver=1&theme=\${encodeURIComponent(config.preferredTheme)}&primary=\${idx === 0 ? 1 : 0}\`);
     win.on('closed', () => {
@@ -300,13 +317,20 @@ ipcMain.handle('lyricstage:save-config', (_e, next) => {
   return config;
 });
 
+app.on('second-instance', () => showScreenSaver());
+
 app.whenReady().then(async () => {
+  if (!gotLock) return;
   loadConfig();
   await resolveCanonicalOrigin();
-  app.dock?.hide();
+  if (IS_MAC) app.dock?.hide();
   app.setLoginItemSettings({ openAtLogin: Boolean(config.launchAtLogin) });
-  tray = new Tray(nativeImage.createEmpty());
-  tray.setTitle('♪');
+  tray = new Tray(loadTrayIcon());
+  if (IS_MAC) {
+    tray.setTitle('♪');
+  } else {
+    tray.on('double-click', () => showScreenSaver());
+  }
   tray.setToolTip('Lyric Stage Screen Saver');
   buildTrayMenu();
   globalShortcut.register('Escape', () => {
@@ -339,13 +363,16 @@ app.on('window-all-closed', (e) => e.preventDefault());
 
   const packageJson = JSON.stringify(
     {
-      name: 'lyric-stage-mac',
+      name: 'lyric-stage-desktop',
       version: '1.0.0',
-      description: 'Native macOS idle-triggered kinetic typography screen saver for Lyric Stage',
+      description: 'Cross-platform macOS and Windows idle-triggered kinetic typography screen saver for Lyric Stage',
       main: 'main.js',
       scripts: {
         start: 'electron .',
-        dist: 'electron-builder --mac dmg zip',
+        dist: 'electron-builder',
+        'dist:mac': 'electron-builder --mac dmg zip',
+        'dist:win': 'electron-builder --win nsis portable',
+        'dist:all': 'electron-builder -mw',
       },
       devDependencies: {
         electron: '^33.0.0',
@@ -357,8 +384,17 @@ app.on('window-all-closed', (e) => e.preventDefault());
         mac: {
           category: 'public.app-category.music',
           target: ['dmg', 'zip'],
-          hardenedRuntime: true,
+          hardenedRuntime: false,
           darkModeSupport: true,
+        },
+        win: {
+          target: ['nsis', 'portable'],
+        },
+        nsis: {
+          oneClick: false,
+          allowToChangeInstallationDirectory: true,
+          createDesktopShortcut: true,
+          createStartMenuShortcut: true,
         },
       },
     },

@@ -163,7 +163,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 }}
               >
                 <Monitor className="w-3.5 h-3.5" />
-                macOS Native Kit
+                Desktop App (Mac / Win)
               </button>
             </div>
           </div>
@@ -445,14 +445,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="space-y-6">
               <div className="space-y-2">
                 <h3 className="text-base font-semibold tracking-tight">
-                  Run Lyric Stage as a native macOS screen saver
+                  Run Lyric Stage as a macOS or Windows screen saver
                 </h3>
                 <p className="text-sm opacity-80 leading-relaxed">
                   Every file below is pre-filled with your current settings (
                   {formatDurationCompact(settings.idleDurationSec)} idle ·{' '}
                   {settings.exitOnMouseMove ? `mouse exit ${MOUSE_THRESHOLDS[settings.mouseSensitivity].px}px` : 'mouse exit off'} ·{' '}
                   {settings.exitOnKeypress ? 'keystroke exit on' : 'keystroke exit off'}).
-                  Choose the Electron menu-bar daemon for music-aware global idle detection across displays, or the native Swift <code className="font-mono text-xs">.saver</code> bundle for System Settings &gt; Screen Saver.
+                  Choose the cross-platform Electron app for macOS (<code className="font-mono text-xs">.dmg</code>) and Windows (<code className="font-mono text-xs">.exe</code>), or the native Swift <code className="font-mono text-xs">.saver</code> bundle for macOS System Settings.
                 </p>
               </div>
 
@@ -471,7 +471,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     borderColor: macFlavor === 'electron' ? theme.fg : `${theme.fg}40`,
                   }}
                 >
-                  Electron Menu-Bar Daemon (Recommended)
+                  Electron Desktop — Mac &amp; Windows (Recommended)
                 </button>
                 <button
                   type="button"
@@ -566,14 +566,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Build steps */}
               <div className="space-y-2 text-sm opacity-85">
                 <h4 className="font-semibold">
-                  {macFlavor === 'electron' ? 'Quick Mac installation (Electron)' : 'Quick Mac installation (Xcode .saver)'}
+                  {macFlavor === 'electron' ? 'Quick installation (macOS .dmg & Windows .exe)' : 'Quick Mac installation (Xcode .saver)'}
                 </h4>
                 {macFlavor === 'electron' ? (
                   <ol className="list-decimal list-inside space-y-1 text-xs leading-relaxed opacity-85">
-                    <li>Open the included <code className="font-mono">macos/electron</code> folder on your Mac (or download the files above).</li>
-                    <li>Run <code className="font-mono">npm install &amp;&amp; npm start</code> to test menu-bar idle monitoring immediately.</li>
-                    <li>Run <code className="font-mono">npm run dist</code> to build <code className="font-mono">Lyric Stage.dmg</code> and drag it to Applications.</li>
-                    <li>Copy <code className="font-mono">com.lyricstage.screensaver.plist</code> to <code className="font-mono">~/Library/LaunchAgents/</code> for automatic start at login.</li>
+                    <li>Push to GitHub — the included <code className="font-mono">.github/workflows/build-desktop.yml</code> automatically builds and attaches real <strong>macOS .dmg</strong> and <strong>Windows .exe</strong> installers to GitHub Releases.</li>
+                    <li>Or build locally inside <code className="font-mono">macos/electron</code>: run <code className="font-mono">npm install</code>, then <code className="font-mono">npm run dist:mac</code> (on Mac) or <code className="font-mono">npm run dist:win</code> (on Windows).</li>
+                    <li>On macOS, drag <strong>Lyric Stage</strong> into Applications (first launch: right-click &rarr; Open). On Windows, run <strong>Lyric Stage Setup.exe</strong> or the portable <strong>.exe</strong>.</li>
+                    <li>Click the menu-bar <code className="font-mono">♪</code> (Mac) or system tray icon (Windows) &rarr; <strong>Connect Spotify</strong> and enable <strong>Start at Login</strong>.</li>
                   </ol>
                 ) : (
                   <ol className="list-decimal list-inside space-y-1 text-xs leading-relaxed opacity-85">

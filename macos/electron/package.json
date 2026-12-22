@@ -1,11 +1,14 @@
 {
-  "name": "lyric-stage-mac",
+  "name": "lyric-stage-desktop",
   "version": "1.0.0",
-  "description": "Native macOS idle-triggered kinetic typography screen saver for Lyric Stage",
+  "description": "Cross-platform macOS and Windows idle-triggered kinetic typography screen saver for Lyric Stage",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --mac dmg zip"
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac dmg zip",
+    "dist:win": "electron-builder --win nsis portable",
+    "dist:all": "electron-builder -mw"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -14,11 +17,36 @@
   "build": {
     "appId": "com.lyricstage.screensaver",
     "productName": "Lyric Stage",
+    "icon": "icon.png",
+    "files": [
+      "main.js",
+      "preload.js",
+      "tray.png",
+      "icon.png"
+    ],
     "mac": {
       "category": "public.app-category.music",
-      "target": ["dmg", "zip"],
-      "hardenedRuntime": true,
+      "icon": "icon.png",
+      "target": [
+        { "target": "dmg", "arch": ["arm64", "x64"] },
+        { "target": "zip", "arch": ["arm64", "x64"] }
+      ],
+      "hardenedRuntime": false,
       "darkModeSupport": true
+    },
+    "win": {
+      "icon": "icon.png",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
     }
   }
 }

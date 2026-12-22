@@ -13,10 +13,15 @@ const {
 const fs = require('node:fs');
 const path = require('node:path');
 
+const IS_MAC = process.platform === 'darwin';
+const DEFAULT_ORIGIN = (
+  process.env.LYRIC_STAGE_URL || 'https://lyric-stage.ai.studio'
+).replace(/\/stage\/?$/, '').replace(/\/+$/, '');
+
 const CONFIG_PATH = path.join(app.getPath('userData'), 'config.json');
 const DEFAULT_CONFIG = {
-  stageUrl: process.env.LYRIC_STAGE_URL || 'http://localhost:3000/stage',
-  authUrl: process.env.LYRIC_STAGE_AUTH_URL || 'http://localhost:3000/api/auth/login',
+  stageUrl: `${DEFAULT_ORIGIN}/stage`,
+  authUrl: `${DEFAULT_ORIGIN}/api/auth/login`,
   idleDurationSec: 300,
   exitOnMouseMove: true,
   mouseThresholdPx: 28,
@@ -28,6 +33,16 @@ const DEFAULT_CONFIG = {
   launchAtLogin: true,
   preferredTheme: 'maroon-pink',
 };
+
+// Embedded 32x32 maroon/dusty-pink fallback tray icon (required on Windows)
+const FALLBACK_TRAY_DATA_URL =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAoElEQVR4nO3XQQ6AIAwEQA7+ww979hF+UhKPKNDdRVsTSDjSHSFYTakYa1rON2eZdxsT8DlAKXZs+zUlEBPYm8MB1gAG0gUwT4asaQLYbUXWVgFKOFKjC2DDrXUeAaPCLfUoAHr9KAAabkH8A8BuP3sM8QDuRxAG4H4NXV9EIxFyL3BrRipCbscKAlkT/5OsFYBeRxlQAyk1/H9MJsAbkAHwh2P8yVGx3AAAAABJRU5ErkJggg==';
+
+// Prevent duplicate background tray instances (especially on Windows)
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
 
 let config = { ...DEFAULT_CONFIG };
 let tray = null;
@@ -55,13 +70,25 @@ function saveConfig(next) {
   buildTrayMenu();
 }
 
+function loadTrayIcon() {
+  if (IS_MAC) {
+    return nativeImage.createEmpty();
+  }
+  const diskIcon = path.join(__dirname, 'tray.png');
+  if (fs.existsSync(diskIcon)) {
+    const img = nativeImage.createFromPath(diskIcon);
+    if (!img.isEmpty()) return img;
+  }
+  return nativeImage.createFromDataURL(FALLBACK_TRAY_DATA_URL);
+}
+
 function renderErrorPage(title, detail) {
   const esc = (s) =>
     String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html>
 <html>
   <head><meta charset="utf-8" /></head>
-  <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1F0004;color:#AA8C96;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:32px;text-align:center;">
+  <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1F0004;color:#AA8C96;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:32px;text-align:center;">
     <main style="max-width:420px;">
       <h1 style="font-size:24px;margin:0 0 12px;">${esc(title)}</h1>
       <p style="font-size:14px;line-height:1.5;opacity:.9;margin:0;">${esc(detail)}</p>
@@ -70,6 +97,7 @@ function renderErrorPage(title, detail) {
 </html>`)}`;
 }
 
+// Auto-resolve canonical APP_URL origin (prevents vanity-domain cookie mismatch)
 async function resolveCanonicalOrigin() {
   try {
     const currentOrigin = new URL(config.stageUrl).origin;
@@ -102,6 +130,8 @@ async function openSpotifyLogin() {
     height: 740,
     title: 'Connect Spotify — Lyric Stage',
     backgroundColor: '#1F0004',
+    autoHideMenuBar: true,
+    icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -109,7 +139,7 @@ async function openSpotifyLogin() {
   });
 
   loginWindow.webContents.on('did-fail-load', (_e, code, desc, url) => {
-    if (code === -3) return; // aborted navigation
+    if (code === -3) return;
     console.error('[LyricStage] Login load failed:', code, desc, url);
     loginWindow?.loadURL(
       renderErrorPage(
@@ -120,7 +150,6 @@ async function openSpotifyLogin() {
   });
 
   loginWindow.webContents.on('did-navigate', (_e, url) => {
-    console.log('[LyricStage] Login navigated to:', url);
     if (url.includes('/stage')) {
       setTimeout(() => {
         if (loginWindow && !loginWindow.isDestroyed()) loginWindow.close();
@@ -128,9 +157,7 @@ async function openSpotifyLogin() {
     }
   });
 
-  loginWindow.loadURL(
-    renderErrorPage('Opening Spotify…', 'Resolving Lyric Stage origin…'),
-  );
+  loginWindow.loadURL(renderErrorPage('Opening Spotify…', 'Resolving Lyric Stage origin…'));
   const origin = await resolveCanonicalOrigin();
   if (loginWindow && !loginWindow.isDestroyed()) {
     loginWindow.loadURL(`${origin}/api/auth/login`);
@@ -149,7 +176,7 @@ function dismissScreenSaver() {
     if (!win.isDestroyed()) win.close();
   }
   stageWindows = [];
-  app.dock?.hide();
+  if (IS_MAC) app.dock?.hide();
 }
 
 function showScreenSaver() {
@@ -169,6 +196,7 @@ function showScreenSaver() {
       fullscreen: true,
       alwaysOnTop: true,
       skipTaskbar: true,
+      autoHideMenuBar: true,
       backgroundColor: '#1F0004',
       show: false,
       webPreferences: {
@@ -179,7 +207,9 @@ function showScreenSaver() {
     });
 
     win.setAlwaysOnTop(true, 'screen-saver');
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    if (IS_MAC) {
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    }
     win.once('ready-to-show', () => win.show());
     win.loadURL(
       `${config.stageUrl}?saver=1&theme=${encodeURIComponent(config.preferredTheme)}&primary=${
@@ -305,13 +335,22 @@ ipcMain.handle('lyricstage:save-config', (_e, next) => {
   return config;
 });
 
+app.on('second-instance', () => {
+  showScreenSaver();
+});
+
 app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) return;
   loadConfig();
   await resolveCanonicalOrigin();
-  app.dock?.hide();
+  if (IS_MAC) app.dock?.hide();
   app.setLoginItemSettings({ openAtLogin: Boolean(config.launchAtLogin) });
-  tray = new Tray(nativeImage.createEmpty());
-  tray.setTitle('♪');
+  tray = new Tray(loadTrayIcon());
+  if (IS_MAC) {
+    tray.setTitle('♪');
+  } else {
+    tray.on('double-click', () => showScreenSaver());
+  }
   tray.setToolTip('Lyric Stage Screen Saver');
   buildTrayMenu();
   globalShortcut.register('Escape', () => {

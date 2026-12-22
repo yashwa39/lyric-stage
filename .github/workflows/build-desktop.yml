@@ -1,0 +1,71 @@
+name: Build Desktop Installers (macOS .dmg & Windows .exe)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'macos/electron/**'
+      - '.github/workflows/build-desktop.yml'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            cmd: npm run dist:mac
+            artifact_name: Lyric-Stage-macOS
+          - os: windows-latest
+            cmd: npm run dist:win
+            artifact_name: Lyric-Stage-Windows
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: macos/electron/package.json
+
+      - name: Install desktop wrapper dependencies
+        working-directory: macos/electron
+        run: npm install
+
+      - name: Build installer
+        working-directory: macos/electron
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: ${{ matrix.cmd }}
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: |
+            macos/electron/dist/*.dmg
+            macos/electron/dist/*.zip
+            macos/electron/dist/*.exe
+          if-no-files-found: error
+
+      - name: Attach installers to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
+          name: ${{ github.ref_type == 'tag' && github.ref_name || 'Lyric Stage Desktop (Latest)' }}
+          make_latest: true
+          files: |
+            macos/electron/dist/*.dmg
+            macos/electron/dist/*.zip
+            macos/electron/dist/*.exe
