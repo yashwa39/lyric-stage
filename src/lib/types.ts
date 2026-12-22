@@ -29,6 +29,9 @@ export interface ParsedLine {
   inverted: boolean;
   ornament: 'none' | 'scallop' | 'sparks';
   gapBeforeMs: number;
+  dir: 'ltr' | 'rtl';
+  isComplexScript: boolean; // connected cursive, Indic, Thai, CJK — disable negative tracking & forced uppercase
+  isWideScript: boolean; // CJK / Hangul / Thai — use tighter max font sizing so lines never clip
 }
 
 export type LyricStatus =

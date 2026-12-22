@@ -714,12 +714,25 @@ export const LyricStage: React.FC<LyricStageProps> = ({
     const keyWord = line.words[line.keyWordIndex] || line.words[0];
     const leadWords = line.words.slice(0, line.keyWordIndex);
     const tailWords = line.words.slice(line.keyWordIndex + 1);
+    const glyphLen = Math.max(1, Array.from(keyWord.text).length);
+    const isComplex = line.isComplexScript;
+    const isWide = line.isWideScript;
+    const dirAttr = line.dir;
+    const upperClass = isComplex ? '' : 'uppercase';
+    const trackingStyle: React.CSSProperties = isComplex ? { letterSpacing: '0em' } : {};
+    const italicClass = isComplex ? '' : 'italic';
+    const wideScale = isWide ? 115 / Math.max(3, glyphLen) : 145 / Math.max(4, glyphLen);
+    const wideScaleL3 = isWide ? 105 / Math.max(3, glyphLen) : 130 / Math.max(4, glyphLen);
+    const gapClass = isWide ? 'gap-x-[0.14em]' : 'gap-x-[0.28em]';
 
     switch (line.layout) {
-      // Layout 1: One giant uppercase word
+      // Layout 1: One giant focal word
       case 1:
         return (
-          <div className="relative w-full h-full flex items-center justify-center px-[5vw]">
+          <div
+            dir={dirAttr}
+            className="relative w-full h-full flex items-center justify-center px-[5vw]"
+          >
             {line.ornament === 'sparks' && (
               <SparkBurst
                 color={surfaceFg}
@@ -729,9 +742,12 @@ export const LyricStage: React.FC<LyricStageProps> = ({
             <div className="text-center max-w-[92vw]">
               <span
                 ref={registerWordRef(line.keyWordIndex)}
-                className="kinetic-word font-display uppercase font-bold inline-block leading-[0.86] tracking-[-0.03em] break-words"
+                className={`kinetic-word font-display ${upperClass} font-bold inline-block ${
+                  isComplex ? 'leading-[1.15]' : 'leading-[0.86] tracking-[-0.03em]'
+                } break-words`}
                 style={{
-                  fontSize: `clamp(3.5rem, ${Math.max(8, Math.min(20, 145 / Math.max(4, keyWord.text.length)))}vw, 21rem)`,
+                  fontSize: `clamp(3.2rem, ${Math.max(7, Math.min(isWide ? 17 : 20, wideScale))}vw, ${isWide ? '16rem' : '21rem'})`,
+                  ...trackingStyle,
                   ...wordStyle(line.keyWordIndex),
                 }}
               >
@@ -744,10 +760,18 @@ export const LyricStage: React.FC<LyricStageProps> = ({
       // Layout 2: Centered balanced line
       case 2:
         return (
-          <div className="relative w-full h-full flex items-center justify-center px-[7vw]">
+          <div
+            dir={dirAttr}
+            className="relative w-full h-full flex items-center justify-center px-[7vw]"
+          >
             <p
-              className="font-editorial italic text-center leading-[1.05] tracking-[-0.015em] max-w-[84vw] flex flex-wrap justify-center gap-x-[0.28em] gap-y-[0.08em]"
-              style={{ fontSize: 'clamp(2.4rem, 6.2vw, 8.2rem)' }}
+              className={`font-editorial ${italicClass} text-center ${
+                isComplex ? 'leading-[1.3]' : 'leading-[1.05] tracking-[-0.015em]'
+              } max-w-[84vw] flex flex-wrap justify-center ${gapClass} gap-y-[0.08em]`}
+              style={{
+                fontSize: isWide ? 'clamp(2.1rem, 5.2vw, 6.8rem)' : 'clamp(2.4rem, 6.2vw, 8.2rem)',
+                ...trackingStyle,
+              }}
             >
               {line.words.map((w, i) => (
                 <span
@@ -763,14 +787,19 @@ export const LyricStage: React.FC<LyricStageProps> = ({
           </div>
         );
 
-      // Layout 3: Small lead-in top left, huge key word, small tail bottom right
+      // Layout 3: Small lead-in start corner, huge key word center, small tail end corner
       case 3:
         return (
-          <div className="relative w-full h-full flex flex-col justify-between p-[clamp(2rem,6vw,6rem)]">
-            <div className="text-left max-w-[65vw]">
+          <div
+            dir={dirAttr}
+            className="relative w-full h-full flex flex-col justify-between p-[clamp(2rem,6vw,6rem)]"
+          >
+            <div className={`${dirAttr === 'rtl' ? 'text-right' : 'text-left'} max-w-[65vw]`}>
               <p
-                className="font-kinetic font-bold tracking-[-0.02em] leading-[1.1] flex flex-wrap gap-x-[0.28em]"
-                style={{ fontSize: 'clamp(1.25rem, 2.8vw, 3.2rem)' }}
+                className={`font-kinetic font-bold ${
+                  isComplex ? 'leading-[1.28]' : 'tracking-[-0.02em] leading-[1.1]'
+                } flex flex-wrap ${gapClass}`}
+                style={{ fontSize: 'clamp(1.25rem, 2.8vw, 3.2rem)', ...trackingStyle }}
               >
                 {leadWords.length > 0
                   ? leadWords.map((w, i) => (
@@ -790,9 +819,12 @@ export const LyricStage: React.FC<LyricStageProps> = ({
             <div className="text-center my-auto px-2">
               <span
                 ref={registerWordRef(line.keyWordIndex)}
-                className="kinetic-word font-display uppercase font-bold inline-block leading-[0.86] tracking-[-0.03em]"
+                className={`kinetic-word font-display ${upperClass} font-bold inline-block ${
+                  isComplex ? 'leading-[1.18]' : 'leading-[0.86] tracking-[-0.03em]'
+                }`}
                 style={{
-                  fontSize: `clamp(3.2rem, ${Math.max(7.5, Math.min(18, 130 / Math.max(4, keyWord.text.length)))}vw, 18rem)`,
+                  fontSize: `clamp(3rem, ${Math.max(6.5, Math.min(isWide ? 15 : 18, wideScaleL3))}vw, ${isWide ? '14rem' : '18rem'})`,
+                  ...trackingStyle,
                   ...wordStyle(line.keyWordIndex),
                 }}
               >
@@ -800,10 +832,14 @@ export const LyricStage: React.FC<LyricStageProps> = ({
               </span>
             </div>
 
-            <div className="text-right ml-auto max-w-[65vw] pb-[3rem]">
+            <div
+              className={`${dirAttr === 'rtl' ? 'text-left mr-auto' : 'text-right ml-auto'} max-w-[65vw] pb-[3rem]`}
+            >
               <p
-                className="font-editorial italic leading-[1.08] flex flex-wrap justify-end gap-x-[0.26em]"
-                style={{ fontSize: 'clamp(1.6rem, 3.8vw, 4.4rem)' }}
+                className={`font-editorial ${italicClass} ${
+                  isComplex ? 'leading-[1.28]' : 'leading-[1.08]'
+                } flex flex-wrap justify-end ${gapClass}`}
+                style={{ fontSize: 'clamp(1.6rem, 3.8vw, 4.4rem)', ...trackingStyle }}
               >
                 {tailWords.map((w, j) => {
                   const idx = line.keyWordIndex + 1 + j;
@@ -823,13 +859,21 @@ export const LyricStage: React.FC<LyricStageProps> = ({
           </div>
         );
 
-      // Layout 4: Stacked line building from the top left
+      // Layout 4: Stacked line building from the start edge
       case 4:
         return (
-          <div className="relative w-full h-full flex items-start justify-start p-[clamp(2.5rem,7vw,7rem)]">
+          <div
+            dir={dirAttr}
+            className="relative w-full h-full flex items-start justify-start p-[clamp(2.5rem,7vw,7rem)]"
+          >
             <div
-              className="font-kinetic font-extrabold uppercase leading-[0.94] tracking-[-0.04em] flex flex-wrap items-baseline gap-x-[0.26em] gap-y-[0.06em] max-w-[82vw]"
-              style={{ fontSize: 'clamp(2.2rem, 6vw, 7.6rem)' }}
+              className={`font-kinetic font-extrabold ${upperClass} ${
+                isComplex ? 'leading-[1.22]' : 'leading-[0.94] tracking-[-0.04em]'
+              } flex flex-wrap items-baseline ${isWide ? 'gap-x-[0.14em]' : 'gap-x-[0.26em]'} gap-y-[0.06em] max-w-[82vw]`}
+              style={{
+                fontSize: isWide ? 'clamp(2rem, 5vw, 6.4rem)' : 'clamp(2.2rem, 6vw, 7.6rem)',
+                ...trackingStyle,
+              }}
             >
               {line.words.map((w, i) => (
                 <span
@@ -851,11 +895,16 @@ export const LyricStage: React.FC<LyricStageProps> = ({
       case 5:
       default:
         return (
-          <div className="relative w-full h-full flex flex-col justify-between">
+          <div dir={dirAttr} className="relative w-full h-full flex flex-col justify-between">
             <div className="flex-1 flex items-center justify-center px-[7vw]">
               <p
-                className="font-display font-semibold text-center leading-[1.02] tracking-[-0.025em] max-w-[86vw] flex flex-wrap justify-center gap-x-[0.28em] gap-y-[0.08em]"
-                style={{ fontSize: 'clamp(2.4rem, 6vw, 7.8rem)' }}
+                className={`font-display font-semibold text-center ${
+                  isComplex ? 'leading-[1.28]' : 'leading-[1.02] tracking-[-0.025em]'
+                } max-w-[86vw] flex flex-wrap justify-center ${gapClass} gap-y-[0.08em]`}
+                style={{
+                  fontSize: isWide ? 'clamp(2.1rem, 5vw, 6.5rem)' : 'clamp(2.4rem, 6vw, 7.8rem)',
+                  ...trackingStyle,
+                }}
               >
                 {line.words.map((w, i) => (
                   <span
@@ -869,7 +918,7 @@ export const LyricStage: React.FC<LyricStageProps> = ({
                 ))}
               </p>
             </div>
-            <div className="w-full leading-none shrink-0">
+            <div dir="ltr" className="w-full leading-none shrink-0">
               {line.ornament === 'scallop' && (
                 <ScallopEdge color={surfaceFg} position="bottom" />
               )}
@@ -877,10 +926,10 @@ export const LyricStage: React.FC<LyricStageProps> = ({
                 className="w-full h-[clamp(38px,11vh,112px)] flex items-center justify-between px-[5vw]"
                 style={{ backgroundColor: surfaceFg, color: surfaceBg }}
               >
-                <span className="font-editorial italic text-[clamp(1rem,2vw,1.9rem)] truncate pr-6">
+                <span dir="auto" className="font-editorial italic text-[clamp(1rem,2vw,1.9rem)] truncate pr-6">
                   {playback?.title || ''}
                 </span>
-                <span className="font-kinetic font-bold uppercase tracking-[0.06em] text-[clamp(0.7rem,1vw,0.95rem)] whitespace-nowrap">
+                <span dir="auto" className="font-kinetic font-bold tracking-[0.04em] text-[clamp(0.7rem,1vw,0.95rem)] whitespace-nowrap">
                   {playback?.artists || ''}
                 </span>
               </div>
@@ -955,10 +1004,10 @@ export const LyricStage: React.FC<LyricStageProps> = ({
     if (playback?.type === 'episode') {
       return (
         <div className="flex flex-col items-center justify-center text-center px-6 space-y-4 max-w-3xl">
-          <h2 className="font-display text-4xl md:text-7xl font-bold leading-tight">
+          <h2 dir="auto" className="font-display text-4xl md:text-7xl font-bold leading-tight">
             {playback.title}
           </h2>
-          <p className="font-editorial italic text-2xl md:text-3xl opacity-85">
+          <p dir="auto" className="font-editorial italic text-2xl md:text-3xl opacity-85">
             {playback.artists}
           </p>
           <p className="text-sm opacity-65 pt-2">Podcast episode</p>
@@ -991,7 +1040,7 @@ export const LyricStage: React.FC<LyricStageProps> = ({
             <h2 className="font-display text-4xl md:text-7xl font-bold tracking-tight">
               Instrumental
             </h2>
-            <p className="font-editorial italic text-2xl md:text-3xl opacity-85">
+            <p dir="auto" className="font-editorial italic text-2xl md:text-3xl opacity-85">
               {playback?.title} — {playback?.artists}
             </p>
           </div>
@@ -1012,9 +1061,10 @@ export const LyricStage: React.FC<LyricStageProps> = ({
             {plainLyrics.split(/\r?\n/).map((line, i) => (
               <p
                 key={i}
+                dir="auto"
                 className={
                   line.trim()
-                    ? 'font-editorial text-[clamp(1.6rem,3.2vw,3rem)] leading-[1.25]'
+                    ? 'font-editorial text-[clamp(1.6rem,3.2vw,3rem)] leading-[1.35]'
                     : 'h-4'
                 }
               >
@@ -1035,12 +1085,13 @@ export const LyricStage: React.FC<LyricStageProps> = ({
           />
           <div className="relative z-10 space-y-3 max-w-4xl">
             <h2
-              className="font-display font-bold tracking-[-0.03em] leading-[0.95]"
+              dir="auto"
+              className="font-display font-bold tracking-[-0.02em] leading-[1.12]"
               style={{ fontSize: 'clamp(2.8rem, 8vw, 8.5rem)' }}
             >
               {playback?.title || 'Track'}
             </h2>
-            <p className="font-editorial italic text-[clamp(1.4rem,3vw,3rem)] opacity-90">
+            <p dir="auto" className="font-editorial italic text-[clamp(1.4rem,3vw,3rem)] opacity-90">
               {playback?.artists || ''}
             </p>
             <p className="text-xs opacity-65 pt-4">
@@ -1074,10 +1125,10 @@ export const LyricStage: React.FC<LyricStageProps> = ({
     return (
       <div className="flex flex-col items-center justify-center text-center px-6 space-y-3">
         <SparkBurst color={surfaceFg} className="w-16 h-16 opacity-75" />
-        <h2 className="font-display text-4xl md:text-6xl font-bold">
+        <h2 dir="auto" className="font-display text-4xl md:text-6xl font-bold leading-tight">
           {playback?.title || 'Lyric Stage'}
         </h2>
-        <p className="font-editorial italic text-2xl opacity-80">{playback?.artists || ''}</p>
+        <p dir="auto" className="font-editorial italic text-2xl opacity-80">{playback?.artists || ''}</p>
       </div>
     );
   };
@@ -1121,8 +1172,8 @@ export const LyricStage: React.FC<LyricStageProps> = ({
           )}
 
           <div className="min-w-0 leading-tight">
-            <div className="text-xs font-semibold truncate">{playback.title}</div>
-            <div className="text-[11px] opacity-80 truncate">{playback.artists}</div>
+            <div dir="auto" className="text-xs font-semibold truncate">{playback.title}</div>
+            <div dir="auto" className="text-[11px] opacity-80 truncate">{playback.artists}</div>
             {playback.trackUrl ? (
               <a
                 href={playback.trackUrl}

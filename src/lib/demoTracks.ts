@@ -78,6 +78,27 @@ Press H anytime to view all keyboard shortcuts.`,
   {
     playback: {
       empty: false,
+      trackId: 'demo-multilingual',
+      title: 'World Scripts Specimen (Demo)',
+      artists: 'Lyric Stage Studio',
+      album: 'Multilingual Demo',
+      durationMs: 42_000,
+      coverUrl: null,
+      trackUrl: null,
+      type: 'track',
+    },
+    lyricStatus: 'synced',
+    syncedLyrics: `[00:00.80] La música llena el silencio esta noche
+[00:06.00] 静かな夜に言葉がゆっくり浮かぶ
+[00:12.00] في هذه اللحظة الهادئة تضيء الكلمات
+[00:18.00] खामोश रात में हर शब्द धीरे से चमकता है
+[00:24.00] 조용한 밤에 노래가 화면을 채운다
+[00:30.00] 每一个字都随节奏轻轻落下
+[00:36.00] Une phrase douce flotte sans bruit`,
+  },
+  {
+    playback: {
+      empty: false,
       trackId: 'demo-missing-lyrics',
       title: 'Untitled Tape Loop (Demo)',
       artists: 'Lyric Stage Studio',

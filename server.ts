@@ -636,9 +636,12 @@ function setCachedLyrics(key: string, value: unknown): void {
 }
 
 app.get('/api/lyrics', async (req: Request, res: Response) => {
-  const title = typeof req.query['title'] === 'string' ? req.query['title'].trim() : '';
-  const artist = typeof req.query['artist'] === 'string' ? req.query['artist'].trim() : '';
-  const album = typeof req.query['album'] === 'string' ? req.query['album'].trim() : '';
+  const title =
+    typeof req.query['title'] === 'string' ? req.query['title'].normalize('NFC').trim() : '';
+  const artist =
+    typeof req.query['artist'] === 'string' ? req.query['artist'].normalize('NFC').trim() : '';
+  const album =
+    typeof req.query['album'] === 'string' ? req.query['album'].normalize('NFC').trim() : '';
   const durationRaw = Number(req.query['duration']);
   const durationSec = Number.isFinite(durationRaw) && durationRaw > 0 ? durationRaw : 0;
 
@@ -647,7 +650,8 @@ app.get('/api/lyrics', async (req: Request, res: Response) => {
     return;
   }
 
-  const cacheKey = `${title.toLowerCase()}|${artist.toLowerCase()}|${album.toLowerCase()}|${Math.round(durationSec)}`;
+  const primaryArtist = artist.split(/[,;&]| feat\.? | ft\.? /i)[0]?.trim() || artist;
+  const cacheKey = `${title.toLocaleLowerCase()}|${artist.toLocaleLowerCase()}|${album.toLocaleLowerCase()}|${Math.round(durationSec)}`;
   const cached = getCachedLyrics(cacheKey);
   if (cached !== undefined) {
     res.json(cached);
@@ -657,6 +661,32 @@ app.get('/api/lyrics', async (req: Request, res: Response) => {
   const headers = {
     'User-Agent': getLrclibUserAgent(),
     Accept: 'application/json',
+  };
+
+  const pickBestFromList = (list: LrclibRecord[]): LrclibRecord | null => {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const syncedCandidates = list.filter(
+      (r) => typeof r.syncedLyrics === 'string' && r.syncedLyrics.trim().length > 0,
+    );
+    if (syncedCandidates.length > 0) {
+      if (durationSec > 0) {
+        const within3s = syncedCandidates
+          .map((r) => ({
+            record: r,
+            diff: typeof r.duration === 'number' ? Math.abs(r.duration - durationSec) : Infinity,
+          }))
+          .filter((x) => x.diff <= 3)
+          .sort((a, b) => a.diff - b.diff);
+        if (within3s.length > 0) return within3s[0].record;
+      } else {
+        return syncedCandidates[0];
+      }
+    }
+    return (
+      list.find((r) => r.instrumental) ||
+      list.find((r) => typeof r.plainLyrics === 'string' && r.plainLyrics.trim().length > 0) ||
+      null
+    );
   };
 
   try {
@@ -680,45 +710,36 @@ app.get('/api/lyrics', async (req: Request, res: Response) => {
       }
     }
 
-    // Fallback to /api/search if exact match missed or lacked synced lyrics
+    // Fallback 1: /api/search with track_name + primary artist
     if (!chosen || (!chosen.syncedLyrics && !chosen.instrumental)) {
       const searchParams = new URLSearchParams({
         track_name: title,
-        artist_name: artist,
+        artist_name: primaryArtist,
       });
       const searchResp = await fetchWithTimeout(
         `${LRCLIB_BASE}/search?${searchParams.toString()}`,
         { headers },
       );
-
       if (searchResp.ok) {
         const list = (await searchResp.json().catch(() => [])) as LrclibRecord[];
-        if (Array.isArray(list) && list.length > 0) {
-          const syncedCandidates = list.filter(
-            (r) => typeof r.syncedLyrics === 'string' && r.syncedLyrics.trim().length > 0,
-          );
-          if (syncedCandidates.length > 0) {
-            if (durationSec > 0) {
-              const within3s = syncedCandidates
-                .map((r) => ({
-                  record: r,
-                  diff: typeof r.duration === 'number' ? Math.abs(r.duration - durationSec) : Infinity,
-                }))
-                .filter((x) => x.diff <= 3)
-                .sort((a, b) => a.diff - b.diff);
-              if (within3s.length > 0) {
-                chosen = within3s[0].record;
-              }
-            } else {
-              chosen = syncedCandidates[0];
-            }
-          }
-          if (!chosen) {
-            chosen =
-              list.find((r) => r.instrumental) ||
-              list.find((r) => typeof r.plainLyrics === 'string' && r.plainLyrics.trim().length > 0) ||
-              null;
-          }
+        chosen = pickBestFromList(list) || chosen;
+      }
+    }
+
+    // Fallback 2: free-text Unicode query (helps Romanized/multi-script titles in Japanese, Korean, Hindi, Arabic, etc.)
+    if (!chosen || (!chosen.syncedLyrics && !chosen.instrumental)) {
+      const cleanTitle = title.replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g, ' ').trim() || title;
+      const qParams = new URLSearchParams({
+        q: `${cleanTitle} ${primaryArtist}`,
+      });
+      const qResp = await fetchWithTimeout(`${LRCLIB_BASE}/search?${qParams.toString()}`, {
+        headers,
+      });
+      if (qResp.ok) {
+        const list = (await qResp.json().catch(() => [])) as LrclibRecord[];
+        const picked = pickBestFromList(list);
+        if (picked && (picked.syncedLyrics || !chosen)) {
+          chosen = picked;
         }
       }
     }
