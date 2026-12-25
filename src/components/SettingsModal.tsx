@@ -452,8 +452,50 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {formatDurationCompact(settings.idleDurationSec)} idle ·{' '}
                   {settings.exitOnMouseMove ? `mouse exit ${MOUSE_THRESHOLDS[settings.mouseSensitivity].px}px` : 'mouse exit off'} ·{' '}
                   {settings.exitOnKeypress ? 'keystroke exit on' : 'keystroke exit off'}).
-                  Choose the cross-platform Electron app for macOS (<code className="font-mono text-xs">.dmg</code>) and Windows (<code className="font-mono text-xs">.exe</code>), or the native Swift <code className="font-mono text-xs">.saver</code> bundle for macOS System Settings.
+                  Download the ready-to-install macOS (<code className="font-mono text-xs">.dmg</code>) and Windows (<code className="font-mono text-xs">.exe</code>) apps below, or inspect/customize the source files.
                 </p>
+              </div>
+
+              {/* Direct installer downloads for macOS & Windows */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <a
+                  href="https://github.com/yashwa39/lyric-stage/releases/latest"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 font-semibold text-sm transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: theme.fg, color: theme.bg }}
+                >
+                  <span className="flex flex-col">
+                    <span>Download for macOS</span>
+                    <span className="text-xs font-normal opacity-80">Apple Silicon &amp; Intel · .dmg / .zip</span>
+                  </span>
+                  <Download className="w-4 h-4 shrink-0" />
+                </a>
+                <a
+                  href="https://github.com/yashwa39/lyric-stage/releases/latest"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 font-semibold text-sm border transition-opacity hover:opacity-85"
+                  style={{ borderColor: theme.fg, color: theme.fg }}
+                >
+                  <span className="flex flex-col">
+                    <span>Download for Windows</span>
+                    <span className="text-xs font-normal opacity-75">Windows 10 / 11 · .exe installer &amp; portable</span>
+                  </span>
+                  <Download className="w-4 h-4 shrink-0" />
+                </a>
+              </div>
+
+              <div className="text-xs opacity-75 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>Builds are generated automatically via GitHub Actions.</span>
+                <a
+                  href="https://github.com/yashwa39/lyric-stage/actions/workflows/build-desktop.yml"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2 hover:opacity-100"
+                >
+                  View build status
+                </a>
               </div>
 
               {/* Wrapper flavor switch */}

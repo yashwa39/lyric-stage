@@ -343,6 +343,23 @@ app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
   loadConfig();
   await resolveCanonicalOrigin();
+
+  // Allow webcam access inside Scan Image for the configured Lyric Stage origin
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+    if (permission === 'media' || permission === 'fullscreen') {
+      try {
+        const reqOrigin = new URL(webContents.getURL()).origin;
+        const allowedOrigin = new URL(config.stageUrl).origin;
+        callback(reqOrigin === allowedOrigin);
+        return;
+      } catch {
+        callback(false);
+        return;
+      }
+    }
+    callback(false);
+  });
+
   if (IS_MAC) app.dock?.hide();
   app.setLoginItemSettings({ openAtLogin: Boolean(config.launchAtLogin) });
   tray = new Tray(loadTrayIcon());

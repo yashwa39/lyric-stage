@@ -17,6 +17,7 @@ jobs:
   build:
     name: Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -59,13 +60,26 @@ jobs:
             macos/electron/dist/*.exe
           if-no-files-found: error
 
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: always() && (needs.build.result == 'success' || needs.build.result == 'failure')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built installers
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
       - name: Attach installers to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
           name: ${{ github.ref_type == 'tag' && github.ref_name || 'Lyric Stage Desktop (Latest)' }}
           make_latest: true
+          fail_on_unmatched_files: false
           files: |
-            macos/electron/dist/*.dmg
-            macos/electron/dist/*.zip
-            macos/electron/dist/*.exe
+            release-assets/*.dmg
+            release-assets/*.zip
+            release-assets/*.exe
