@@ -102,11 +102,14 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Publish GitHub Release
+    name: Publish GitHub Release & itch.io
     needs: build
     if: always() && (needs.build.result == 'success' || needs.build.result == 'failure')
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download built installers
         uses: actions/download-artifact@v4
         with:
@@ -124,3 +127,41 @@ jobs:
             release-assets/*.dmg
             release-assets/*.zip
             release-assets/*.exe
+
+      - name: Publish builds to itch.io (when secrets are configured)
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ secrets.ITCH_TARGET || 'yashwa39/lyric-stage' }}
+        run: |
+          if [ -z "${BUTLER_API_KEY:-}" ]; then
+            echo "Skipping itch.io publish: add BUTLER_API_KEY repository secret to enable automatic uploads to ${ITCH_TARGET}."
+            exit 0
+          fi
+
+          VERSION="$(node -p "require('./macos/electron/package.json').version")"
+          echo "Downloading itch.io butler CLI..."
+          curl -fsSL -o butler.zip "https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default"
+          unzip -q butler.zip -d butler-bin
+          chmod +x butler-bin/butler
+          BUTLER="./butler-bin/butler"
+
+          push_match() {
+            local PATTERN="$1"
+            local CHANNEL="$2"
+            local FILE
+            FILE="$(ls $PATTERN 2>/dev/null | head -n 1 || true)"
+            if [ -n "$FILE" ] && [ -f "$FILE" ]; then
+              echo "Pushing $FILE -> ${ITCH_TARGET}:${CHANNEL} (v${VERSION})"
+              "$BUTLER" push "$FILE" "${ITCH_TARGET}:${CHANNEL}" --userversion "$VERSION"
+            else
+              echo "No file matching $PATTERN, skipping channel $CHANNEL"
+            fi
+          }
+
+          push_match "release-assets/Lyric-Stage-macOS-Folder-*-arm64.zip" "macos-arm64"
+          push_match "release-assets/Lyric-Stage-macOS-Folder-*-x64.zip" "macos-x64"
+          push_match "release-assets/Lyric-Stage-Windows-Setup-*.exe" "windows-setup"
+          push_match "release-assets/Lyric-Stage-Windows-Portable-*.exe" "windows-portable"
+
+          rm -rf butler.zip butler-bin
+

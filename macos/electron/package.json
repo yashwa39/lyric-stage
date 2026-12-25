@@ -43,18 +43,21 @@
     },
     "win": {
       "icon": "icon.png",
-      "artifactName": "Lyric-Stage-Windows-${version}-${arch}.${ext}",
       "target": [
         { "target": "nsis", "arch": ["x64"] },
         { "target": "portable", "arch": ["x64"] }
       ]
     },
     "nsis": {
+      "artifactName": "Lyric-Stage-Windows-Setup-${version}-${arch}.${ext}",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "Lyric-Stage-Windows-Portable-${version}-${arch}.${ext}"
     }
   }
 }

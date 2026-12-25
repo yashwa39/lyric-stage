@@ -459,7 +459,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Direct installer downloads for macOS & Windows */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <a
-                  href="https://github.com/yashwa39/lyric-stage/releases/latest"
+                  href="https://yashwa39.itch.io/lyric-stage"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center justify-between gap-3 px-4 py-3.5 font-semibold text-sm transition-opacity hover:opacity-90"
@@ -467,12 +467,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   <span className="flex flex-col">
                     <span>Download for macOS</span>
-                    <span className="text-xs font-normal opacity-80">Apple Silicon &amp; Intel · Folder .zip (recommended) &amp; .dmg</span>
+                    <span className="text-xs font-normal opacity-80">itch.io · Apple Silicon &amp; Intel folder .zip</span>
                   </span>
                   <Download className="w-4 h-4 shrink-0" />
                 </a>
                 <a
-                  href="https://github.com/yashwa39/lyric-stage/releases/latest"
+                  href="https://yashwa39.itch.io/lyric-stage"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center justify-between gap-3 px-4 py-3.5 font-semibold text-sm border transition-opacity hover:opacity-85"
@@ -480,14 +480,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   <span className="flex flex-col">
                     <span>Download for Windows</span>
-                    <span className="text-xs font-normal opacity-75">Windows 10 / 11 · .exe installer &amp; portable</span>
+                    <span className="text-xs font-normal opacity-75">itch.io · Windows 10 / 11 setup &amp; portable</span>
                   </span>
                   <Download className="w-4 h-4 shrink-0" />
                 </a>
               </div>
 
               <div className="text-xs opacity-75 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span>Builds are generated automatically via GitHub Actions.</span>
+                <span>Builds are generated automatically via GitHub Actions and published to itch.io.</span>
+                <a
+                  href="https://github.com/yashwa39/lyric-stage/releases/latest"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2 hover:opacity-100"
+                >
+                  GitHub Releases
+                </a>
+                <span>·</span>
                 <a
                   href="https://github.com/yashwa39/lyric-stage/actions/workflows/build-desktop.yml"
                   target="_blank"
