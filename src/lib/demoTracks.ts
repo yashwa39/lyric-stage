@@ -111,3 +111,33 @@ Press H anytime to view all keyboard shortcuts.`,
     lyricStatus: 'not_found',
   },
 ];
+
+// Dedicated Doom Mode specimen used when Spotify isn't actively playing ALL CAPS.
+// Uses only original placeholder sentences — never copyrighted song lyrics.
+export const DOOM_DEMO_TRACK: DemoTrack = {
+  playback: {
+    empty: false,
+    trackId: 'demo-doom-specimen',
+    title: 'ALL CAPS',
+    artists: 'MF DOOM',
+    album: 'Madvillainy — Doom Stage',
+    durationMs: 48_000,
+    coverUrl: '/assets/aistudio/WhatsApp_Image_2026-12-25_at_18.17.22_36b04d80.jpeg',
+    trackUrl: 'https://open.spotify.com/search/ALL%20CAPS%20MF%20DOOM',
+    type: 'track',
+  },
+  lyricStatus: 'synced',
+  syncedLyrics: `[00:00.20] FOR I AM DOOM
+[00:03.60] Emerald fire rises across the iron mask
+[00:07.80] Green lightning gathers at the edge of both gauntlets
+[00:12.00] ALL CAPS
+[00:15.20] Remember the name when the smoke clears the room
+[00:19.60] Sparks of sorcery fracture the quiet dark
+[00:24.00] Connect Spotify to play the real track live
+[00:28.40] DOOM
+[00:31.60] Hold up the sketch again to summon the surge
+[00:36.00] Acid green embers orbit every syllable
+[00:40.40] Iron will meets the cadence of the beat
+[00:44.40] FOR I AM DOOM`,
+};
+

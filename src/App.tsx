@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { DoomScannerModal } from './components/DoomScannerModal';
 import { LandingView } from './components/LandingView';
 import { LyricStage } from './components/LyricStage';
 import { SettingsModal } from './components/SettingsModal';
@@ -7,6 +8,8 @@ import {
   saveScreenSaverSettings,
   useIdleMonitor,
 } from './lib/idleDetector';
+import { STATIC_THEMES } from './lib/themes';
+import type { VisualTriggerId } from './lib/doomMatcher';
 import type { AuthStatus, ScreenSaverSettings, ThemeId } from './lib/types';
 
 type ViewState =
@@ -32,6 +35,11 @@ export default function App() {
     open: boolean;
     tab: 'screensaver' | 'macos';
   }>({ open: false, tab: 'screensaver' });
+  const [doomScannerOpen, setDoomScannerOpen] = useState(false);
+  const [visualTrigger, setVisualTrigger] = useState<{ id: VisualTriggerId; seq: number }>({
+    id: 'doom',
+    seq: 0,
+  });
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
 
   const fetchAuthStatus = useCallback(async () => {
@@ -83,15 +91,26 @@ export default function App() {
     if (window.location.pathname !== '/') {
       window.history.replaceState({}, '', '/');
     }
+    setVisualTrigger({ id: 'doom', seq: 0 });
     setView({ screen: 'landing' });
   }, []);
 
-  const enterStage = useCallback((mode: 'demo' | 'spotify', viaIdle = false) => {
+  const enterStage = useCallback((mode: 'demo' | 'spotify', viaIdle = false, preserveTrigger = false) => {
     if (window.location.pathname !== '/stage') {
       window.history.replaceState({}, '', '/stage');
     }
+    if (!preserveTrigger) {
+      setVisualTrigger({ id: 'doom', seq: 0 });
+    }
     setView({ screen: 'stage', mode, viaIdle });
   }, []);
+
+  const triggerVisualMatch = useCallback((trigger: VisualTriggerId) => {
+    const targetMode: 'spotify' | 'demo' =
+      auth?.connected && !auth.reconnectRequired ? 'spotify' : 'demo';
+    setVisualTrigger((prev) => ({ id: trigger, seq: prev.seq + 1 }));
+    enterStage(targetMode, false, true);
+  }, [auth, enterStage]);
 
   // Poll Spotify play state silently on landing if "onlyWhenPlaying" is active
   useEffect(() => {
@@ -134,6 +153,7 @@ export default function App() {
 
   const idleSuspended =
     settingsModal.open ||
+    doomScannerOpen ||
     (settings.onlyWhenPlaying &&
       Boolean(auth?.connected) &&
       !isMusicPlaying &&
@@ -164,6 +184,7 @@ export default function App() {
           onEnterStage={() => enterStage('spotify', false)}
           onAuthUpdated={fetchAuthStatus}
           onOpenSettings={(tab) => setSettingsModal({ open: true, tab })}
+          onOpenDoomScanner={() => setDoomScannerOpen(true)}
         />
       ) : (
         <LyricStage
@@ -171,6 +192,8 @@ export default function App() {
           enteredViaIdle={view.viaIdle}
           auth={auth}
           settings={settings}
+          visualTrigger={visualTrigger}
+          onOpenDoomScanner={() => setDoomScannerOpen(true)}
           onUpdateTheme={handleUpdateTheme}
           onOpenSettings={(tab) => setSettingsModal({ open: true, tab })}
           onExit={handleExitFromIdle}
@@ -190,6 +213,17 @@ export default function App() {
         onStartTestCountdown={() => startTestCountdown(5)}
         onCancelTestCountdown={cancelTestCountdown}
         onClose={() => setSettingsModal((prev) => ({ ...prev, open: false }))}
+      />
+
+      <DoomScannerModal
+        open={doomScannerOpen}
+        theme={
+          settings.preferredTheme === 'album'
+            ? STATIC_THEMES['maroon-pink']
+            : STATIC_THEMES[settings.preferredTheme]
+        }
+        onClose={() => setDoomScannerOpen(false)}
+        onTriggerMatch={triggerVisualMatch}
       />
     </div>
   );

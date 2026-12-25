@@ -1,6 +1,6 @@
 {
   "name": "Lyric Stage",
   "description": "Full-screen kinetic typography Spotify lyric visualizer with configurable idle screen saver detection and native macOS wrapper kit.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,4 +1,4 @@
-export type ThemeId = 'maroon-pink' | 'ink-cream' | 'navy-sky' | 'album';
+export type ThemeId = 'maroon-pink' | 'ink-cream' | 'navy-sky' | 'doom' | 'sentry' | 'album';
 
 export interface ThemePair {
   id: ThemeId;

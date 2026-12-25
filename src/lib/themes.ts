@@ -19,6 +19,18 @@ export const STATIC_THEMES: Record<Exclude<ThemeId, 'album'>, ThemePair> = {
     bg: '#0A1628',
     fg: '#96C0E6',
   },
+  doom: {
+    id: 'doom',
+    label: 'Doom',
+    bg: '#030B05',
+    fg: '#6BFF8A',
+  },
+  sentry: {
+    id: 'sentry',
+    label: 'Sentry',
+    bg: '#0C0903',
+    fg: '#FFE37A',
+  },
 };
 
 export const THEME_ORDER: ThemeId[] = ['maroon-pink', 'ink-cream', 'navy-sky', 'album'];

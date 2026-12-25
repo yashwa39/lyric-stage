@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import {
+  Camera,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -11,9 +12,11 @@ import {
   Pause,
   Play,
   SlidersHorizontal,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { DEMO_TRACKS } from '../lib/demoTracks';
+import { playDoomStinger, playSentryStinger, type VisualTriggerId } from '../lib/doomMatcher';
 import { parseLrc, resolveTimeline } from '../lib/lrcParser';
 import { extractAlbumTheme, resolveThemePair, THEME_ORDER } from '../lib/themes';
 import type {
@@ -25,6 +28,8 @@ import type {
   ThemeId,
   ThemePair,
 } from '../lib/types';
+import { DoomParticleEffect } from './DoomParticleEffect';
+import { SentryParticleEffect } from './SentryParticleEffect';
 import { FlatVinylMotif, ScallopEdge, SparkBurst } from './StageOrnaments';
 
 interface LyricStageProps {
@@ -32,6 +37,8 @@ interface LyricStageProps {
   enteredViaIdle: boolean;
   auth: AuthStatus | null;
   settings: ScreenSaverSettings;
+  visualTrigger?: { id: VisualTriggerId; seq: number };
+  onOpenDoomScanner?: () => void;
   onUpdateTheme: (theme: ThemeId) => void;
   onOpenSettings: (tab: 'screensaver' | 'macos') => void;
   onExit: () => void;
@@ -58,6 +65,8 @@ export const LyricStage: React.FC<LyricStageProps> = ({
   enteredViaIdle,
   auth,
   settings,
+  visualTrigger = { id: 'doom', seq: 0 },
+  onOpenDoomScanner,
   onUpdateTheme,
   onOpenSettings,
   onExit,
@@ -82,6 +91,21 @@ export const LyricStage: React.FC<LyricStageProps> = ({
   const [helpOpen, setHelpOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [coverBroken, setCoverBroken] = useState(false);
+
+  // Special particle effects ('doom' emerald Kirby-krackle | 'sentry' golden heavenly aura)
+  // Strictly scan-triggered — never turned on by default when opening the stage normally.
+  const [activeEffect, setActiveEffect] = useState<'none' | VisualTriggerId>(() =>
+    visualTrigger.seq > 0 ? visualTrigger.id : 'none',
+  );
+  const [doomIntroVisible, setDoomIntroVisible] = useState(false);
+  const [introTrigger, setIntroTrigger] = useState<VisualTriggerId>('doom');
+  const [doomBurstKey, setDoomBurstKey] = useState(0);
+  const [doomNotice, setDoomNotice] = useState<{ message: string; spotifyUrl: string } | null>(null);
+  const handledDoomSeqRef = useRef(0);
+  const doomIntroTimerRef = useRef<number | null>(null);
+  const doomNoticeTimerRef = useRef<number | null>(null);
+  const doomLocalDemoOverrideRef = useRef(false);
+  const doomParticles = activeEffect !== 'none';
 
   // Visual clock state (updated smoothly via RAF)
   const [renderFrame, setRenderFrame] = useState<{
@@ -148,10 +172,10 @@ export const LyricStage: React.FC<LyricStageProps> = ({
       ? lines[renderFrame.lineIndex]
       : null;
 
-  // Apply inversion safely (never more than 2 inversions per 1000ms)
+  // Apply inversion safely (never more than 2 inversions per 1000ms; disabled during Doom mode)
   useEffect(() => {
     const desired = activeLine ? activeLine.inverted : false;
-    if (prefersReducedMotion) {
+    if (prefersReducedMotion || doomParticles) {
       setEffectiveInverted(false);
       return;
     }
@@ -162,7 +186,14 @@ export const LyricStage: React.FC<LyricStageProps> = ({
       inversionHistoryRef.current.push(now);
       setEffectiveInverted(desired);
     }
-  }, [activeLine, effectiveInverted, prefersReducedMotion]);
+  }, [activeLine, effectiveInverted, prefersReducedMotion, doomParticles]);
+
+  // Pulse particles when the active lyric line advances inside a scan-triggered mode
+  useEffect(() => {
+    if (doomParticles && activeLine) {
+      setDoomBurstKey((k) => k + 1);
+    }
+  }, [doomParticles, activeLine?.index]);
 
   // Animate active word entry via GSAP (transform + opacity only, 120ms, 0.92 -> 1)
   useEffect(() => {
@@ -299,6 +330,78 @@ export const LyricStage: React.FC<LyricStageProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
+
+  // Trigger hero reveal + particle effect + start mapped song directly through Spotify
+  useEffect(() => {
+    if (!visualTrigger.seq || visualTrigger.seq === handledDoomSeqRef.current) return;
+    handledDoomSeqRef.current = visualTrigger.seq;
+    const trigger = visualTrigger.id;
+    const isSentry = trigger === 'sentry';
+    const trackLabel = isSentry ? 'Do I Wanna Know? — Arctic Monkeys' : 'ALL CAPS — MF DOOM';
+    const fallbackUrl = isSentry
+      ? 'https://open.spotify.com/search/Do%20I%20Wanna%20Know%20Arctic%20Monkeys'
+      : 'https://open.spotify.com/search/ALL%20CAPS%20MF%20DOOM';
+
+    setActiveEffect(trigger);
+    setIntroTrigger(trigger);
+    setDoomIntroVisible(true);
+    setDoomBurstKey((k) => k + 1);
+    setDoomNotice(null);
+    if (isSentry) playSentryStinger();
+    else playDoomStinger();
+
+    if (doomIntroTimerRef.current !== null) window.clearTimeout(doomIntroTimerRef.current);
+    doomIntroTimerRef.current = window.setTimeout(() => {
+      setDoomIntroVisible(false);
+      setDoomBurstKey((k) => k + 1);
+    }, 3400);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const resp = await fetch('/api/trigger/play', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ trigger }),
+        });
+        const data = (await resp.json().catch(() => ({}))) as {
+          started?: boolean;
+          message?: string;
+          spotifyUrl?: string;
+        };
+        if (cancelled) return;
+        setDoomNotice({
+          message: data.started
+            ? `Playing ${trackLabel} on Spotify`
+            : data.message || `Open Spotify to play ${trackLabel}.`,
+          spotifyUrl: data.spotifyUrl || fallbackUrl,
+        });
+      } catch {
+        if (cancelled) return;
+        setDoomNotice({
+          message: `Open Spotify to play ${trackLabel}.`,
+          spotifyUrl: fallbackUrl,
+        });
+      }
+
+      if (doomNoticeTimerRef.current !== null) window.clearTimeout(doomNoticeTimerRef.current);
+      doomNoticeTimerRef.current = window.setTimeout(() => {
+        setDoomNotice(null);
+      }, 12000);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visualTrigger]);
+
+  useEffect(() => {
+    return () => {
+      if (doomIntroTimerRef.current !== null) window.clearTimeout(doomIntroTimerRef.current);
+      if (doomNoticeTimerRef.current !== null) window.clearTimeout(doomNoticeTimerRef.current);
+    };
+  }, []);
 
   // Sync demo play/pause toggle into local clock
   const toggleDemoPlay = useCallback(() => {
@@ -459,12 +562,19 @@ export const LyricStage: React.FC<LyricStageProps> = ({
         setStatusMessage(null);
 
         if (data.empty) {
-          setPlayback(null);
-          setLines([]);
-          setLyricStatus('idle');
-          onPlayingStateChange(false);
-          lastTrackIdRef.current = '';
+          if (!doomLocalDemoOverrideRef.current) {
+            setPlayback(null);
+            setLines([]);
+            setLyricStatus('idle');
+            onPlayingStateChange(false);
+            lastTrackIdRef.current = '';
+          }
           return;
+        }
+
+        // Real Spotify playback resumed — yield from local Doom specimen seamlessly
+        if (data.isPlaying && doomLocalDemoOverrideRef.current) {
+          doomLocalDemoOverrideRef.current = false;
         }
 
         onPlayingStateChange(data.isPlaying);
@@ -618,11 +728,18 @@ export const LyricStage: React.FC<LyricStageProps> = ({
   );
 
   const cycleTheme = useCallback(() => {
+    if (activeEffect !== 'none') {
+      setActiveEffect('none');
+      setDoomIntroVisible(false);
+      setDoomNotice(null);
+      showControlsTemporarily();
+      return;
+    }
     const idx = THEME_ORDER.indexOf(settings.preferredTheme);
     const next = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
     onUpdateTheme(next);
     showControlsTemporarily();
-  }, [settings.preferredTheme, onUpdateTheme, showControlsTemporarily]);
+  }, [activeEffect, settings.preferredTheme, onUpdateTheme, showControlsTemporarily]);
 
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) {
@@ -650,6 +767,9 @@ export const LyricStage: React.FC<LyricStageProps> = ({
       } else if (key === 't') {
         e.preventDefault();
         cycleTheme();
+      } else if (key === 'd' && onOpenDoomScanner) {
+        e.preventDefault();
+        onOpenDoomScanner();
       } else if (key === 'h') {
         e.preventDefault();
         setHelpOpen((prev) => !prev);
@@ -668,9 +788,11 @@ export const LyricStage: React.FC<LyricStageProps> = ({
         toggleDemoPlay();
       } else if (mode === 'demo' && e.key === 'ArrowRight') {
         e.preventDefault();
+        doomLocalDemoOverrideRef.current = false;
         loadDemoTrack(demoIndex + 1);
       } else if (mode === 'demo' && e.key === 'ArrowLeft') {
         e.preventDefault();
+        doomLocalDemoOverrideRef.current = false;
         loadDemoTrack(demoIndex - 1);
       }
     };
@@ -682,6 +804,7 @@ export const LyricStage: React.FC<LyricStageProps> = ({
     cycleTheme,
     helpOpen,
     onOpenSettings,
+    onOpenDoomScanner,
     onExit,
     mode,
     toggleDemoPlay,
@@ -1138,13 +1261,87 @@ export const LyricStage: React.FC<LyricStageProps> = ({
       ref={stageContainerRef}
       className="stage-surface relative w-full h-full overflow-hidden flex items-center justify-center select-none"
       style={{
-        backgroundColor: surfaceBg,
-        color: surfaceFg,
+        backgroundColor:
+          activeEffect === 'sentry'
+            ? '#0C0903'
+            : activeEffect === 'doom'
+              ? '#030B05'
+              : surfaceBg,
+        color:
+          activeEffect === 'sentry'
+            ? '#FFE37A'
+            : activeEffect === 'doom'
+              ? '#6BFF8A'
+              : surfaceFg,
         transition: prefersReducedMotion ? 'opacity 180ms ease' : 'background-color 90ms linear, color 90ms linear',
       }}
     >
+      {/* Special visual particle layers */}
+      <DoomParticleEffect
+        active={activeEffect === 'doom'}
+        burstKey={doomBurstKey}
+        introActive={doomIntroVisible && introTrigger === 'doom'}
+        reducedMotion={prefersReducedMotion}
+      />
+      <SentryParticleEffect
+        active={activeEffect === 'sentry'}
+        burstKey={doomBurstKey}
+        introActive={doomIntroVisible && introTrigger === 'sentry'}
+        reducedMotion={prefersReducedMotion}
+      />
+
       {/* Main kinetic typography layer */}
-      {renderStageContent()}
+      <div className="relative z-10 w-full h-full flex items-center justify-center">
+        {doomIntroVisible ? (
+          <div className="flex flex-col items-center justify-center text-center px-6 space-y-4">
+            <p
+              className="font-kinetic uppercase tracking-[0.28em] text-xs md:text-sm font-bold"
+              style={{ color: introTrigger === 'sentry' ? '#FFF6CE' : '#EEFFD0' }}
+            >
+              {introTrigger === 'sentry' ? 'ARCTIC MONKEYS · DO I WANNA KNOW?' : 'MF DOOM · ALL CAPS'}
+            </p>
+            <h1
+              className="font-display uppercase font-bold tracking-[-0.02em] leading-[0.94]"
+              style={{
+                fontSize: 'clamp(3.2rem, 11vw, 10rem)',
+                color: introTrigger === 'sentry' ? '#FFFBE6' : '#EEFFD0',
+                textShadow:
+                  introTrigger === 'sentry'
+                    ? '0 0 30px rgba(255, 224, 96, 0.85), 0 0 72px rgba(245, 196, 61, 0.55)'
+                    : '0 0 28px rgba(42, 240, 96, 0.78), 0 0 64px rgba(0, 168, 57, 0.55)',
+              }}
+            >
+              {introTrigger === 'sentry' ? 'THE SENTRY' : 'FOR I AM DOOM'}
+            </h1>
+          </div>
+        ) : (
+          renderStageContent()
+        )}
+      </div>
+
+      {/* Subtle playback link notice */}
+      {doomNotice && (
+        <div
+          data-stage-control="true"
+          className="fixed bottom-5 right-5 z-30 flex items-center gap-3 px-3.5 py-2 text-xs border max-w-sm"
+          style={{
+            backgroundColor: activeEffect === 'sentry' ? 'rgba(12, 9, 3, 0.9)' : 'rgba(3, 11, 5, 0.88)',
+            borderColor: activeEffect === 'sentry' ? '#FFE37A66' : '#6BFF8A66',
+            color: activeEffect === 'sentry' ? '#FFF6CE' : '#EEFFD0',
+          }}
+        >
+          <span className="truncate">{doomNotice.message}</span>
+          <a
+            href={doomNotice.spotifyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 whitespace-nowrap font-semibold shrink-0"
+            style={{ color: activeEffect === 'sentry' ? '#FFE37A' : '#6BFF8A' }}
+          >
+            Play on Spotify
+          </a>
+        </div>
+      )}
 
       {/* Corner track tag (cover, title, artist, link to Spotify) */}
       {playback && (
@@ -1252,6 +1449,40 @@ export const LyricStage: React.FC<LyricStageProps> = ({
           </button>
         </div>
 
+        {activeEffect !== 'none' && (
+          <button
+            type="button"
+            onClick={() => {
+              setActiveEffect('none');
+              setDoomIntroVisible(false);
+              setDoomNotice(null);
+            }}
+            aria-label="Exit special mode"
+            title="Return to normal stage"
+            className="p-2 border cursor-pointer hover:opacity-80"
+            style={{
+              borderColor: activeEffect === 'sentry' ? '#FFE37A' : '#B6FF5E',
+              backgroundColor: activeEffect === 'sentry' ? '#241B05' : '#0A2912',
+              color: activeEffect === 'sentry' ? '#FFE37A' : '#B6FF5E',
+            }}
+          >
+            <Sparkles className="w-4 h-4" />
+          </button>
+        )}
+
+        {onOpenDoomScanner && (
+          <button
+            type="button"
+            onClick={onOpenDoomScanner}
+            aria-label="Scan image"
+            title="Scan image (D)"
+            className="p-2 border cursor-pointer hover:opacity-80"
+            style={{ borderColor: `${surfaceFg}45`, backgroundColor: surfaceBg }}
+          >
+            <Camera className="w-4 h-4" />
+          </button>
+        )}
+
         <button
           type="button"
           onClick={cycleTheme}
@@ -1334,6 +1565,7 @@ export const LyricStage: React.FC<LyricStageProps> = ({
                 ['F', 'Toggle full screen'],
                 ['[  /  ]', 'Shift lyric offset ∓100 ms'],
                 ['T', 'Cycle theme (Maroon/Pink, Ink/Cream, Navy/Sky, Album)'],
+                ['D', 'Scan an image'],
                 ['S', 'Open Screen Saver & macOS settings'],
                 ['H', 'Toggle this shortcut guide'],
                 ['Esc', 'Exit Lyric Stage'],

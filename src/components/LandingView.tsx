@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Monitor, SlidersHorizontal } from 'lucide-react';
+import { Camera, Monitor, SlidersHorizontal } from 'lucide-react';
 import { formatDurationCompact } from '../lib/idleDetector';
 import { STATIC_THEMES } from '../lib/themes';
 import type { AuthStatus, ScreenSaverSettings } from '../lib/types';
@@ -14,6 +14,7 @@ interface LandingViewProps {
   onEnterStage: () => void;
   onAuthUpdated: () => void;
   onOpenSettings: (tab: 'screensaver' | 'macos') => void;
+  onOpenDoomScanner: () => void;
 }
 
 export const LandingView: React.FC<LandingViewProps> = ({
@@ -25,6 +26,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
   onEnterStage,
   onAuthUpdated,
   onOpenSettings,
+  onOpenDoomScanner,
 }) => {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -133,6 +135,14 @@ export const LandingView: React.FC<LandingViewProps> = ({
         </span>
 
         <div className="flex items-center gap-6 text-sm">
+          <button
+            type="button"
+            onClick={onOpenDoomScanner}
+            className="flex items-center gap-2 hover:opacity-70 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Camera className="w-4 h-4" />
+            <span>Scan</span>
+          </button>
           <button
             type="button"
             onClick={() => onOpenSettings('screensaver')}

@@ -12,9 +12,15 @@ export function loadScreenSaverSettings(): ScreenSaverSettings {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_SCREENSAVER_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<ScreenSaverSettings>;
+    const normalizedTheme =
+      parsed.preferredTheme &&
+      ['maroon-pink', 'ink-cream', 'navy-sky', 'album'].includes(parsed.preferredTheme)
+        ? parsed.preferredTheme
+        : DEFAULT_SCREENSAVER_SETTINGS.preferredTheme;
     return {
       ...DEFAULT_SCREENSAVER_SETTINGS,
       ...parsed,
+      preferredTheme: normalizedTheme,
       idleDurationSec:
         typeof parsed.idleDurationSec === 'number' && Number.isFinite(parsed.idleDurationSec)
           ? Math.max(0, Math.min(86400, Math.round(parsed.idleDurationSec)))

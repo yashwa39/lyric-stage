@@ -30,7 +30,8 @@ dotenv.config();
 const SPOTIFY_AUTHORIZE_URL = 'https://accounts.spotify.com/authorize';
 const SPOTIFY_TOKEN_URL = 'https://accounts.spotify.com/api/token';
 const SPOTIFY_API_BASE = 'https://api.spotify.com/v1';
-const SPOTIFY_SCOPE = 'user-read-currently-playing user-read-playback-state';
+const SPOTIFY_SCOPE =
+  'user-read-currently-playing user-read-playback-state user-modify-playback-state';
 const LRCLIB_BASE = 'https://lrclib.net/api';
 const REQUEST_TIMEOUT_MS = 8000;
 const LYRICS_CACHE_TTL_MS = 30 * 60 * 1000;
@@ -597,6 +598,226 @@ app.get('/api/playback', async (req: Request, res: Response) => {
       error: isAbort ? 'Spotify request timed out.' : 'Unable to reach Spotify playback API.',
     });
   }
+});
+
+// Trigger mapped song directly on the user's Spotify device ('doom' -> ALL CAPS, 'sentry' -> Do I Wanna Know?)
+type VisualTriggerId = 'doom' | 'sentry';
+
+const TRIGGER_TRACKS: Record<
+  VisualTriggerId,
+  {
+    queries: string[];
+    titleMatch: string;
+    artistMatches: string[];
+    fallbackTitle: string;
+    fallbackArtist: string;
+    fallbackAlbum: string;
+    fallbackSearchUrl: string;
+  }
+> = {
+  doom: {
+    queries: [
+      'track:"ALL CAPS" artist:"Madvillain"',
+      'track:"ALL CAPS" artist:"MF DOOM"',
+      'ALL CAPS MF DOOM',
+    ],
+    titleMatch: 'all caps',
+    artistMatches: ['madvillain', 'mf doom', 'doom'],
+    fallbackTitle: 'ALL CAPS',
+    fallbackArtist: 'MF DOOM',
+    fallbackAlbum: 'Madvillainy',
+    fallbackSearchUrl: 'https://open.spotify.com/search/ALL%20CAPS%20MF%20DOOM',
+  },
+  sentry: {
+    queries: [
+      'track:"Do I Wanna Know?" artist:"Arctic Monkeys"',
+      'track:"Do I Wanna Know" artist:"Arctic Monkeys"',
+      'Do I Wanna Know Arctic Monkeys',
+    ],
+    titleMatch: 'do i wanna know',
+    artistMatches: ['arctic monkeys'],
+    fallbackTitle: 'Do I Wanna Know?',
+    fallbackArtist: 'Arctic Monkeys',
+    fallbackAlbum: 'AM',
+    fallbackSearchUrl: 'https://open.spotify.com/search/Do%20I%20Wanna%20Know%20Arctic%20Monkeys',
+  },
+};
+
+async function handleTriggerPlay(trigger: VisualTriggerId, req: Request, res: Response) {
+  if (!isAllowedRequestOrigin(req.headers.origin)) {
+    res.status(403).json({ error: 'Forbidden origin' });
+    return;
+  }
+
+  const spec = TRIGGER_TRACKS[trigger];
+  const sid = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+  if (!sid || !getSession(sid)) {
+    res.json({
+      started: false,
+      reason: 'not_connected',
+      message: `Connect Spotify to play ${spec.fallbackTitle} automatically.`,
+      spotifyUrl: spec.fallbackSearchUrl,
+    });
+    return;
+  }
+
+  const tokenResult = await getValidAccessToken(sid);
+  if (!tokenResult.accessToken) {
+    res.json({
+      started: false,
+      reason: 'reconnect_required',
+      message: `Reconnect Spotify to play ${spec.fallbackTitle} automatically.`,
+      spotifyUrl: spec.fallbackSearchUrl,
+    });
+    return;
+  }
+
+  const findTrack = async (token: string) => {
+    for (const q of spec.queries) {
+      const searchUrl = `${SPOTIFY_API_BASE}/search?${new URLSearchParams({
+        q,
+        type: 'track',
+        limit: '6',
+      }).toString()}`;
+      const r = await fetchWithTimeout(searchUrl, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      });
+      if (!r.ok) continue;
+      const json = (await r.json().catch(() => null)) as {
+        tracks?: {
+          items?: Array<{
+            id?: string;
+            name?: string;
+            uri?: string;
+            duration_ms?: number;
+            artists?: Array<{ name?: string }>;
+            album?: { name?: string; images?: Array<{ url?: string }> };
+            external_urls?: { spotify?: string };
+          }>;
+        };
+      } | null;
+      const items = json?.tracks?.items ?? [];
+      const exact = items.find((item) => {
+        const name = (item.name || '').toLowerCase();
+        const artists = (item.artists || []).map((a) => (a.name || '').toLowerCase()).join(' ');
+        return (
+          name.includes(spec.titleMatch) &&
+          spec.artistMatches.some((match) => artists.includes(match))
+        );
+      });
+      const chosen = exact || items.find((i) => (i.name || '').toLowerCase().includes(spec.titleMatch));
+      if (chosen?.uri) return chosen;
+    }
+    return null;
+  };
+
+  try {
+    const track = await findTrack(tokenResult.accessToken);
+    if (!track?.uri) {
+      res.json({
+        started: false,
+        reason: 'not_found',
+        message: `Could not locate ${spec.fallbackTitle} on Spotify right now.`,
+        spotifyUrl: spec.fallbackSearchUrl,
+      });
+      return;
+    }
+
+    const trackUrl = track.external_urls?.spotify || spec.fallbackSearchUrl;
+    const playOnDevice = (deviceId?: string) => {
+      const url = deviceId
+        ? `${SPOTIFY_API_BASE}/me/player/play?device_id=${encodeURIComponent(deviceId)}`
+        : `${SPOTIFY_API_BASE}/me/player/play`;
+      return fetchWithTimeout(url, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${tokenResult.accessToken}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ uris: [track.uri] }),
+      });
+    };
+
+    let playResp = await playOnDevice();
+
+    // If no active device is focused, look up available Spotify devices and start on the first one
+    if (playResp.status === 404) {
+      const devicesResp = await fetchWithTimeout(`${SPOTIFY_API_BASE}/me/player/devices`, {
+        headers: { Authorization: `Bearer ${tokenResult.accessToken}`, Accept: 'application/json' },
+      });
+      if (devicesResp.ok) {
+        const devicesData = (await devicesResp.json().catch(() => null)) as {
+          devices?: Array<{ id?: string; is_restricted?: boolean; is_active?: boolean }>;
+        } | null;
+        const target =
+          devicesData?.devices?.find((d) => d.id && !d.is_restricted && d.is_active) ||
+          devicesData?.devices?.find((d) => d.id && !d.is_restricted);
+        if (target?.id) {
+          playResp = await playOnDevice(target.id);
+        }
+      }
+    }
+
+    if (playResp.status === 204 || playResp.status === 200) {
+      res.json({
+        started: true,
+        track: {
+          id: track.id || trigger,
+          title: track.name || spec.fallbackTitle,
+          artists: track.artists?.map((a) => a.name).filter(Boolean).join(', ') || spec.fallbackArtist,
+          album: track.album?.name || spec.fallbackAlbum,
+          coverUrl: track.album?.images?.[0]?.url || null,
+          spotifyUrl: trackUrl,
+        },
+      });
+      return;
+    }
+
+    if (playResp.status === 404) {
+      res.json({
+        started: false,
+        reason: 'no_device',
+        message: `Open Spotify on your phone or computer to play ${spec.fallbackTitle}.`,
+        spotifyUrl: trackUrl,
+      });
+      return;
+    }
+
+    if (playResp.status === 403) {
+      res.json({
+        started: false,
+        reason: 'scope_or_premium',
+        message: `Reconnect Spotify to allow playback control, or press Play in Spotify.`,
+        spotifyUrl: trackUrl,
+      });
+      return;
+    }
+
+    res.json({
+      started: false,
+      reason: 'playback_failed',
+      message: `Spotify returned status ${playResp.status}.`,
+      spotifyUrl: trackUrl,
+    });
+  } catch {
+    res.json({
+      started: false,
+      reason: 'network_error',
+      message: 'Unable to reach Spotify right now.',
+      spotifyUrl: spec.fallbackSearchUrl,
+    });
+  }
+}
+
+app.post('/api/trigger/play', (req: Request, res: Response) => {
+  const raw = typeof req.body?.trigger === 'string' ? req.body.trigger.toLowerCase() : '';
+  const trigger: VisualTriggerId = raw === 'sentry' ? 'sentry' : 'doom';
+  void handleTriggerPlay(trigger, req, res);
+});
+
+app.post('/api/doom/play', (req: Request, res: Response) => {
+  void handleTriggerPlay('doom', req, res);
 });
 
 // --- LRCLIB Lyrics Proxy (in-memory cache only) ---
