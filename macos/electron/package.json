@@ -1,7 +1,7 @@
 {
   "name": "lyric-stage-desktop",
-  "version": "1.1.1",
-  "description": "Cross-platform macOS and Windows idle-triggered kinetic typography screen saver for Lyric Stage",
+  "version": "2.0.0",
+  "description": "Lyric Stage 2.0 — macOS and Windows desktop application & idle-triggered kinetic typography screen saver with Scan Image",
   "author": "Lyric Stage",
   "main": "main.js",
   "scripts": {
@@ -23,6 +23,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "launcher.html",
       "tray.png",
       "icon.png"
     ],

@@ -1,4 +1,4 @@
-name: Build Desktop Installers (macOS .dmg & Windows .exe)
+name: Build Desktop 2.0 (macOS & Windows Asset Folders)
 
 on:
   push:
@@ -50,7 +50,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: ${{ matrix.cmd }}
 
-      - name: Package macOS installer folders (preserves symlinks & permissions)
+      - name: Package macOS 2.0 installer folders (preserves symlinks & permissions)
         if: matrix.os == 'macos-latest'
         working-directory: macos/electron
         run: |
@@ -61,11 +61,12 @@ jobs:
           pack_folder() {
             local ARCH="$1"
             local SRC_APP="$2"
+            local LABEL="$3"
             if [ ! -d "$SRC_APP" ]; then
               return 0
             fi
 
-            local FOLDER_NAME="Lyric Stage macOS ${ARCH}"
+            local FOLDER_NAME="Lyric Stage ${VERSION} macOS (${LABEL})"
             local FOLDER_DIR="$STAGING/$FOLDER_NAME"
             mkdir -p "$FOLDER_DIR"
 
@@ -73,23 +74,47 @@ jobs:
             cp "mac-installer/Install Lyric Stage.command" "$FOLDER_DIR/Install Lyric Stage.command"
             chmod +x "$FOLDER_DIR/Install Lyric Stage.command"
             cp "mac-installer/README-MAC.txt" "$FOLDER_DIR/README-MAC.txt"
+            cp "icon.png" "$FOLDER_DIR/icon.png"
 
             # Verify ad-hoc signature inside the staged bundle
             xattr -cr "$FOLDER_DIR/Lyric Stage.app" || true
             codesign --force --deep --sign - "$FOLDER_DIR/Lyric Stage.app"
 
-            local OUT_ZIP="dist/Lyric-Stage-macOS-Folder-${VERSION}-${ARCH}.zip"
+            local OUT_ZIP="dist/Lyric-Stage-${VERSION}-macOS-Folder-${ARCH}.zip"
             rm -f "$OUT_ZIP"
             ditto -c -k --sequesterRsrc --keepParent "$FOLDER_DIR" "$OUT_ZIP"
             echo "Created $OUT_ZIP"
           }
 
-          pack_folder "arm64" "dist/mac-arm64/Lyric Stage.app"
+          pack_folder "arm64" "dist/mac-arm64/Lyric Stage.app" "Apple Silicon"
           if [ -d "dist/mac-x64/Lyric Stage.app" ]; then
-            pack_folder "x64" "dist/mac-x64/Lyric Stage.app"
+            pack_folder "x64" "dist/mac-x64/Lyric Stage.app" "Intel"
           else
-            pack_folder "x64" "dist/mac/Lyric Stage.app"
+            pack_folder "x64" "dist/mac/Lyric Stage.app" "Intel"
           fi
+
+      - name: Package Windows 2.0 installer folder
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        working-directory: macos/electron
+        run: |
+          $VERSION = node -p "require('./package.json').version"
+          $FOLDER_NAME = "Lyric Stage $VERSION Windows"
+          $STAGE_ROOT = Join-Path $env:TEMP "ls-win-stage-$([guid]::NewGuid().ToString('N'))"
+          $FOLDER_DIR = Join-Path $STAGE_ROOT $FOLDER_NAME
+          New-Item -ItemType Directory -Force -Path $FOLDER_DIR | Out-Null
+
+          Get-ChildItem -Path "dist\*.exe" | ForEach-Object {
+            Copy-Item $_.FullName -Destination $FOLDER_DIR -Force
+          }
+          Copy-Item "win-installer\README-WINDOWS.txt" -Destination $FOLDER_DIR -Force
+          Copy-Item "icon.png" -Destination $FOLDER_DIR -Force
+
+          $OUT_ZIP = "dist\Lyric-Stage-$VERSION-Windows-Folder-x64.zip"
+          if (Test-Path $OUT_ZIP) { Remove-Item $OUT_ZIP -Force }
+          Compress-Archive -Path $FOLDER_DIR -DestinationPath $OUT_ZIP -CompressionLevel Optimal
+          Remove-Item -Recurse -Force $STAGE_ROOT
+          Write-Host "Created $OUT_ZIP"
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
@@ -116,11 +141,32 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Attach installers to GitHub Release
+      - name: Build complete downloadable 2.0 assets folder zip
+        run: |
+          VERSION="$(node -p "require('./macos/electron/package.json').version")"
+          ROOT="Lyric-Stage-${VERSION}-All-Assets"
+          rm -rf "$ROOT" "release-assets/${ROOT}.zip"
+          mkdir -p "$ROOT/macOS" "$ROOT/Windows" "$ROOT/Assets"
+
+          cp "macos/electron/README-2.0.txt" "$ROOT/README-2.0.txt"
+          cp "macos/electron/mac-installer/README-MAC.txt" "$ROOT/macOS/README-MAC.txt"
+          cp "macos/electron/win-installer/README-WINDOWS.txt" "$ROOT/Windows/README-WINDOWS.txt"
+          cp "macos/electron/icon.png" "$ROOT/Assets/icon.png"
+          cp "macos/electron/tray.png" "$ROOT/Assets/tray.png"
+
+          cp release-assets/Lyric-Stage-${VERSION}-macOS-Folder-*.zip "$ROOT/macOS/" 2>/dev/null || true
+          cp release-assets/Lyric-Stage-${VERSION}-Windows-Folder-*.zip "$ROOT/Windows/" 2>/dev/null || true
+
+          zip -r -q "release-assets/${ROOT}.zip" "$ROOT"
+          rm -rf "$ROOT"
+          echo "Created release-assets/${ROOT}.zip"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Attach installers & 2.0 assets folder to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
-          name: ${{ github.ref_type == 'tag' && github.ref_name || 'Lyric Stage Desktop (Latest)' }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', env.VERSION) }}
+          name: ${{ github.ref_type == 'tag' && github.ref_name || format('Lyric Stage {0}', env.VERSION) }}
           make_latest: true
           fail_on_unmatched_files: false
           files: |
@@ -158,10 +204,10 @@ jobs:
             fi
           }
 
-          push_match "release-assets/Lyric-Stage-macOS-Folder-*-arm64.zip" "macos-arm64"
-          push_match "release-assets/Lyric-Stage-macOS-Folder-*-x64.zip" "macos-x64"
-          push_match "release-assets/Lyric-Stage-Windows-Setup-*.exe" "windows-setup"
-          push_match "release-assets/Lyric-Stage-Windows-Portable-*.exe" "windows-portable"
+          push_match "release-assets/Lyric-Stage-${VERSION}-macOS-Folder-arm64.zip" "macos-arm64"
+          push_match "release-assets/Lyric-Stage-${VERSION}-macOS-Folder-x64.zip" "macos-x64"
+          push_match "release-assets/Lyric-Stage-${VERSION}-Windows-Folder-x64.zip" "windows-folder"
+          push_match "release-assets/Lyric-Stage-Windows-Setup-${VERSION}-*.exe" "windows-setup"
+          push_match "release-assets/Lyric-Stage-Windows-Portable-${VERSION}-*.exe" "windows-portable"
 
           rm -rf butler.zip butler-bin
-

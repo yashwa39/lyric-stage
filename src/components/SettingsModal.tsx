@@ -445,14 +445,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="space-y-6">
               <div className="space-y-2">
                 <h3 className="text-base font-semibold tracking-tight">
-                  Run Lyric Stage as a macOS or Windows screen saver
+                  Lyric Stage 2.0 — Desktop App &amp; Screen Saver (macOS &amp; Windows)
                 </h3>
                 <p className="text-sm opacity-80 leading-relaxed">
                   Every file below is pre-filled with your current settings (
                   {formatDurationCompact(settings.idleDurationSec)} idle ·{' '}
                   {settings.exitOnMouseMove ? `mouse exit ${MOUSE_THRESHOLDS[settings.mouseSensitivity].px}px` : 'mouse exit off'} ·{' '}
                   {settings.exitOnKeypress ? 'keystroke exit on' : 'keystroke exit off'}).
-                  Download the ready-to-install macOS (<code className="font-mono text-xs">.dmg</code>) and Windows (<code className="font-mono text-xs">.exe</code>) apps below, or inspect/customize the source files.
+                  Version 2.0 opens as a full desktop app with a choice between <strong>Application Mode</strong> (with <strong>Scan Image</strong>) and <strong>Screen Saver Mode</strong>, packaged in complete downloadable folders.
                 </p>
               </div>
 
@@ -617,14 +617,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Build steps */}
               <div className="space-y-2 text-sm opacity-85">
                 <h4 className="font-semibold">
-                  {macFlavor === 'electron' ? 'Quick installation (macOS .dmg & Windows .exe)' : 'Quick Mac installation (Xcode .saver)'}
+                  {macFlavor === 'electron' ? 'Quick installation — Lyric Stage 2.0 (macOS & Windows)' : 'Quick Mac installation (Xcode .saver)'}
                 </h4>
                 {macFlavor === 'electron' ? (
                   <ol className="list-decimal list-inside space-y-1 text-xs leading-relaxed opacity-85">
-                    <li>Push to GitHub — the included <code className="font-mono">.github/workflows/build-desktop.yml</code> automatically builds and attaches real <strong>macOS .dmg</strong> and <strong>Windows .exe</strong> installers to GitHub Releases.</li>
-                    <li>Or build locally inside <code className="font-mono">macos/electron</code>: run <code className="font-mono">npm install</code>, then <code className="font-mono">npm run dist:mac</code> (on Mac) or <code className="font-mono">npm run dist:win</code> (on Windows).</li>
-                    <li>On macOS, download the <strong>Lyric-Stage-macOS-Folder</strong> <code className="font-mono">.zip</code>, unzip it, and run <strong>Install Lyric Stage.command</strong> (right-click &rarr; Open if prompted) so macOS won&apos;t flag it as damaged. On Windows, run <strong>Lyric Stage Setup.exe</strong> or the portable <strong>.exe</strong>.</li>
-                    <li>Click the menu-bar <code className="font-mono">♪</code> (Mac) or system tray icon (Windows) &rarr; <strong>Connect Spotify</strong> and enable <strong>Start at Login</strong>.</li>
+                    <li>Download the complete <strong>Lyric-Stage-2.0.0-All-Assets</strong> <code className="font-mono">.zip</code> (or the Mac / Windows folder zip) from <strong>itch.io</strong> or <strong>GitHub Releases</strong>.</li>
+                    <li>On macOS, unzip <strong>Lyric-Stage-2.0.0-macOS-Folder</strong> and double-click <strong>Install Lyric Stage.command</strong> (right-click &rarr; Open if prompted) so macOS won&apos;t flag it as damaged. On Windows, run <strong>Lyric-Stage-Windows-Setup-2.0.0-x64.exe</strong> or the portable <strong>.exe</strong>.</li>
+                    <li>On launch, choose <strong>Open as Application</strong> (full window with <strong>Scan Image</strong>), <strong>Run as Screen Saver</strong> (menu bar / system tray), or <strong>Open Image Scanner Directly</strong>.</li>
+                    <li>Switch modes anytime from the menu bar <code className="font-mono">♪</code> (Mac), system tray (Windows), or <strong>Mode</strong> menu (<code className="font-mono">Cmd/Ctrl+D</code> opens Scan Image).</li>
                   </ol>
                 ) : (
                   <ol className="list-decimal list-inside space-y-1 text-xs leading-relaxed opacity-85">

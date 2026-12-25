@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lyric Stage 2.0</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: #1f0004;
+        color: #f2e4e8;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        overflow: hidden;
+      }
+      .shell {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 36px 40px 28px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .brand img {
+        width: 44px;
+        height: 44px;
+        display: block;
+      }
+      .brand-title {
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }
+      .brand-version {
+        font-size: 12px;
+        color: #aa8c96;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-top: 2px;
+      }
+      .heading {
+        margin: 24px 0 6px;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+      }
+      .subtitle {
+        margin: 0 0 24px;
+        font-size: 14px;
+        color: #aa8c96;
+        line-height: 1.45;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      .mode-card {
+        appearance: none;
+        background: transparent;
+        border: 1px solid rgba(170, 140, 150, 0.45);
+        color: #f2e4e8;
+        padding: 20px;
+        text-align: left;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 152px;
+        transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+      }
+      .mode-card:hover {
+        border-color: #f2e4e8;
+        background: rgba(170, 140, 150, 0.12);
+      }
+      .mode-card.primary {
+        background: #aa8c96;
+        color: #1f0004;
+        border-color: #aa8c96;
+      }
+      .mode-card.primary:hover {
+        background: #c0a4ad;
+        border-color: #c0a4ad;
+      }
+      .mode-card .label {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        margin-bottom: 8px;
+      }
+      .mode-card .desc {
+        font-size: 13px;
+        line-height: 1.45;
+        opacity: 0.88;
+      }
+      .mode-card .cta {
+        margin-top: 16px;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        opacity: 0.9;
+      }
+      .secondary-row {
+        margin-top: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .scan-btn {
+        appearance: none;
+        background: transparent;
+        border: 1px solid rgba(170, 140, 150, 0.55);
+        color: #f2e4e8;
+        padding: 10px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 140ms ease, background-color 140ms ease;
+      }
+      .scan-btn:hover {
+        border-color: #f2e4e8;
+        background: rgba(170, 140, 150, 0.12);
+      }
+      .remember {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: #aa8c96;
+        cursor: pointer;
+      }
+      .remember input {
+        accent-color: #aa8c96;
+        width: 14px;
+        height: 14px;
+        cursor: pointer;
+      }
+      .footer {
+        border-top: 1px solid rgba(170, 140, 150, 0.25);
+        padding-top: 14px;
+        font-size: 11px;
+        color: rgba(170, 140, 150, 0.85);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .footer-link {
+        color: #f2e4e8;
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: 11px;
+        text-decoration: underline;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <div>
+        <div class="brand">
+          <img src="icon.png" alt="Lyric Stage icon" />
+          <div>
+            <div class="brand-title">Lyric Stage</div>
+            <div class="brand-version">Desktop Edition 2.0</div>
+          </div>
+        </div>
+
+        <h1 class="heading">How would you like to run Lyric Stage?</h1>
+        <p class="subtitle">
+          Choose between the full interactive desktop app with image scanning, or automatic full-screen idle lyrics. You can switch anytime from the menu bar or system tray.
+        </p>
+
+        <div class="grid">
+          <button id="btn-app" class="mode-card primary" type="button">
+            <div>
+              <div class="label">Open as Application</div>
+              <div class="desc">
+                Opens in a normal window on macOS &amp; Windows with Spotify playback, themes, demo lyrics, and the camera / image scanner.
+              </div>
+            </div>
+            <div class="cta">Launch App &rarr;</div>
+          </button>
+
+          <button id="btn-saver" class="mode-card" type="button">
+            <div>
+              <div class="label">Run as Screen Saver</div>
+              <div class="desc">
+                Runs quietly in the menu bar / system tray and launches full-screen lyrics automatically whenever your computer is idle.
+              </div>
+            </div>
+            <div class="cta">Start Screen Saver &rarr;</div>
+          </button>
+        </div>
+
+        <div class="secondary-row">
+          <button id="btn-scan" class="scan-btn" type="button">
+            Open Image Scanner Directly
+          </button>
+          <label class="remember">
+            <input id="chk-remember" type="checkbox" />
+            <span>Remember my choice on launch</span>
+          </label>
+        </div>
+      </div>
+
+      <footer class="footer">
+        <span>Switch mode anytime from the menu bar (♪) or system tray.</span>
+        <button id="btn-spotify" class="footer-link" type="button">Connect Spotify</button>
+      </footer>
+    </main>
+
+    <script>
+      const api = window.lyricStageMac;
+      const rememberEl = document.getElementById('chk-remember');
+
+      if (api?.getConfig) {
+        api.getConfig().then((cfg) => {
+          if (cfg && (cfg.launchMode === 'app' || cfg.launchMode === 'screensaver')) {
+            rememberEl.checked = true;
+          }
+        });
+      }
+
+      document.getElementById('btn-app').addEventListener('click', () => {
+        api?.chooseMode('app', Boolean(rememberEl.checked));
+      });
+
+      document.getElementById('btn-saver').addEventListener('click', () => {
+        api?.chooseMode('screensaver', Boolean(rememberEl.checked));
+      });
+
+      document.getElementById('btn-scan').addEventListener('click', () => {
+        api?.openScanner();
+      });
+
+      document.getElementById('btn-spotify').addEventListener('click', () => {
+        api?.openSpotifyLogin();
+      });
+    </script>
+  </body>
+</html>

@@ -1476,10 +1476,11 @@ export const LyricStage: React.FC<LyricStageProps> = ({
             onClick={onOpenDoomScanner}
             aria-label="Scan image"
             title="Scan image (D)"
-            className="p-2 border cursor-pointer hover:opacity-80"
+            className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium border cursor-pointer hover:opacity-80 whitespace-nowrap"
             style={{ borderColor: `${surfaceFg}45`, backgroundColor: surfaceBg }}
           >
             <Camera className="w-4 h-4" />
+            <span>Scan</span>
           </button>
         )}
 

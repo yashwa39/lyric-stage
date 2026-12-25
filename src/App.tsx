@@ -62,12 +62,18 @@ export default function App() {
     fetchAuthStatus();
   }, [fetchAuthStatus]);
 
-  // Honor theme URL parameter when launched from macOS wrapper
+  // Honor theme & scan URL parameters when launched from desktop wrapper
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const paramTheme = params.get('theme') as ThemeId | null;
     if (paramTheme && ['maroon-pink', 'ink-cream', 'navy-sky', 'album'].includes(paramTheme)) {
       setSettings((prev) => ({ ...prev, preferredTheme: paramTheme }));
+    }
+    if (params.get('scan') === '1') {
+      setDoomScannerOpen(true);
+      params.delete('scan');
+      const nextSearch = params.toString();
+      window.history.replaceState({}, '', `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`);
     }
   }, []);
 
