@@ -50,6 +50,47 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: ${{ matrix.cmd }}
 
+      - name: Package macOS installer folders (preserves symlinks & permissions)
+        if: matrix.os == 'macos-latest'
+        working-directory: macos/electron
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          STAGING="$(mktemp -d)"
+          trap 'rm -rf "$STAGING"' EXIT
+
+          pack_folder() {
+            local ARCH="$1"
+            local SRC_APP="$2"
+            if [ ! -d "$SRC_APP" ]; then
+              return 0
+            fi
+
+            local FOLDER_NAME="Lyric Stage macOS ${ARCH}"
+            local FOLDER_DIR="$STAGING/$FOLDER_NAME"
+            mkdir -p "$FOLDER_DIR"
+
+            ditto "$SRC_APP" "$FOLDER_DIR/Lyric Stage.app"
+            cp "mac-installer/Install Lyric Stage.command" "$FOLDER_DIR/Install Lyric Stage.command"
+            chmod +x "$FOLDER_DIR/Install Lyric Stage.command"
+            cp "mac-installer/README-MAC.txt" "$FOLDER_DIR/README-MAC.txt"
+
+            # Verify ad-hoc signature inside the staged bundle
+            xattr -cr "$FOLDER_DIR/Lyric Stage.app" || true
+            codesign --force --deep --sign - "$FOLDER_DIR/Lyric Stage.app"
+
+            local OUT_ZIP="dist/Lyric-Stage-macOS-Folder-${VERSION}-${ARCH}.zip"
+            rm -f "$OUT_ZIP"
+            ditto -c -k --sequesterRsrc --keepParent "$FOLDER_DIR" "$OUT_ZIP"
+            echo "Created $OUT_ZIP"
+          }
+
+          pack_folder "arm64" "dist/mac-arm64/Lyric Stage.app"
+          if [ -d "dist/mac-x64/Lyric Stage.app" ]; then
+            pack_folder "x64" "dist/mac-x64/Lyric Stage.app"
+          else
+            pack_folder "x64" "dist/mac/Lyric Stage.app"
+          fi
+
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:

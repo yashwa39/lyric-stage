@@ -1,6 +1,6 @@
 {
   "name": "lyric-stage-desktop",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Cross-platform macOS and Windows idle-triggered kinetic typography screen saver for Lyric Stage",
   "author": "Lyric Stage",
   "main": "main.js",
@@ -19,6 +19,7 @@
     "appId": "com.lyricstage.screensaver",
     "productName": "Lyric Stage",
     "icon": "icon.png",
+    "afterPack": "scripts/adhoc-sign.js",
     "files": [
       "main.js",
       "preload.js",
@@ -36,6 +37,7 @@
         { "target": "dmg", "arch": ["arm64", "x64"] },
         { "target": "zip", "arch": ["arm64", "x64"] }
       ],
+      "identity": null,
       "hardenedRuntime": false,
       "darkModeSupport": true
     },

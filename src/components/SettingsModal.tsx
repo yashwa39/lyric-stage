@@ -467,7 +467,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   <span className="flex flex-col">
                     <span>Download for macOS</span>
-                    <span className="text-xs font-normal opacity-80">Apple Silicon &amp; Intel · .dmg / .zip</span>
+                    <span className="text-xs font-normal opacity-80">Apple Silicon &amp; Intel · Folder .zip (recommended) &amp; .dmg</span>
                   </span>
                   <Download className="w-4 h-4 shrink-0" />
                 </a>
@@ -614,7 +614,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <ol className="list-decimal list-inside space-y-1 text-xs leading-relaxed opacity-85">
                     <li>Push to GitHub — the included <code className="font-mono">.github/workflows/build-desktop.yml</code> automatically builds and attaches real <strong>macOS .dmg</strong> and <strong>Windows .exe</strong> installers to GitHub Releases.</li>
                     <li>Or build locally inside <code className="font-mono">macos/electron</code>: run <code className="font-mono">npm install</code>, then <code className="font-mono">npm run dist:mac</code> (on Mac) or <code className="font-mono">npm run dist:win</code> (on Windows).</li>
-                    <li>On macOS, drag <strong>Lyric Stage</strong> into Applications (first launch: right-click &rarr; Open). On Windows, run <strong>Lyric Stage Setup.exe</strong> or the portable <strong>.exe</strong>.</li>
+                    <li>On macOS, download the <strong>Lyric-Stage-macOS-Folder</strong> <code className="font-mono">.zip</code>, unzip it, and run <strong>Install Lyric Stage.command</strong> (right-click &rarr; Open if prompted) so macOS won&apos;t flag it as damaged. On Windows, run <strong>Lyric Stage Setup.exe</strong> or the portable <strong>.exe</strong>.</li>
                     <li>Click the menu-bar <code className="font-mono">♪</code> (Mac) or system tray icon (Windows) &rarr; <strong>Connect Spotify</strong> and enable <strong>Start at Login</strong>.</li>
                   </ol>
                 ) : (
